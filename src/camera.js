@@ -4,7 +4,7 @@ import {rgbaToGray,diff,findChange,sameChange,signature,patchDifference} from '.
 import {registerView,alignedReference} from './view-registration.js';
 import {countSamples,saveSample,exportDataset,deleteSamples} from './dataset.js';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const CAMERA_VERSION='0.1.3';
+const CAMERA_VERSION='0.1.4';
 const PROFILE_KEY='bully-camera-calibration-v1';
 const label=t=>t==='M'?'Miss (0)':t==='50'?'Bull (50)':t==='25'?'Outer bull (25)':t;
 const tokens=['M','25','50',...SECTORS.flatMap(n=>['S'+n,'D'+n,'T'+n])];
@@ -21,24 +21,25 @@ export class CameraLab{
  renderBase(){this.root.innerHTML=`
  <div class="panel-head"><div><h2>Camera lab</h2><p>Live rear camera · experimental assisted detection</p></div><span class="tag" id="camState">Off</span></div>
  <div class="cam-help" id="camMessage">Connect the camera using HTTPS. Keep the phone stable and out of the throwing and ricochet path. Stop throwing before adjusting or touching the mount.</div>
- <div class="cam-stage" id="camStage" hidden><video id="camVideo" muted playsinline autoplay></video><canvas id="camOverlay" tabindex="0" hidden aria-label="Calibration and dart tip image. Tap a landmark."></canvas><span class="cam-live" id="camLive" hidden>PREVIEW ONLY</span></div>
+ <div class="cam-stage" id="camStage" hidden><video id="camVideo" muted playsinline autoplay></video><canvas id="camReference" hidden aria-label="Approved empty-board reference"></canvas><canvas id="camOverlay" tabindex="0" hidden aria-label="Calibration and dart tip image. Tap a landmark."></canvas><span class="cam-live" id="camLive" hidden>PREVIEW ONLY</span></div>
  <div class="cam-meta" id="camMeta">v${CAMERA_VERSION} · No stream</div>
  <div class="cam-actions"><button class="btn green" id="camStart">Start rear camera</button><button class="btn outline" id="camStop" hidden>Stop camera</button></div>
- <div id="camSetup" hidden><label class="cam-check"><input id="camSafe" type="checkbox"> The mount is stable, safely outside the throwing path, and the board is empty.</label><div class="cam-actions"><button class="btn green" id="camCalibrate">Auto-calibrate board</button><button class="btn outline" id="camManualCalibrate">Manual calibration</button><button class="btn outline" id="camReuse" hidden>Verify saved setup</button></div></div>
+ <div id="camSetup" hidden><label class="cam-check"><input id="camSafe" type="checkbox"> The mount is stable, safely outside the throwing path, and the board is empty.</label><div class="cam-actions"><button class="btn green" id="camCalibrate">Auto-calibrate board</button><button class="btn outline" id="camManualCalibrate">Manual calibration</button><button class="btn outline" id="camReuse" hidden>Verify saved setup</button><button class="btn green" id="camRecoverView" hidden>Verify live overlay</button></div></div>
  <div id="camMark" hidden><div class="cam-mark-grid"><canvas id="camGuide" width="190" height="190" aria-label="Where to tap on the board"></canvas><div><span class="tag green" id="camStep"></span><h3 id="camLandmark"></h3><p id="camPointHint">Tap the precise point in the frozen camera image. Fine-tune using the magnifier and arrows.</p><canvas id="camMagnify" width="132" height="132" aria-label="Magnified selection"></canvas></div></div><div id="camOrientation" hidden><div class="cam-help">Check that the yellow 20 marker sits on the red double-20 segment. The colours repeat, so the labels may be rotated. Shift the labels until 20 is correct before confirming point 1.</div><div class="cam-actions"><button class="btn outline" id="camRotateLeft">↶ Shift labels</button><button class="btn outline" id="camRotateRight">Shift labels ↷</button></div></div><div class="nudge"><button data-nudge="-1,0" aria-label="Move selection left">←</button><button data-nudge="0,-1" aria-label="Move selection up">↑</button><button data-nudge="0,1" aria-label="Move selection down">↓</button><button data-nudge="1,0" aria-label="Move selection right">→</button></div><div class="cam-actions"><button class="btn outline" id="camPrev">Previous point</button><button class="btn green" id="camNext" disabled>Confirm point</button></div></div>
- <div id="camResult" hidden><div class="cam-metrics"><div><span>Projected diameter</span><strong id="camDiameter">–</strong></div><div><span>Check median</span><strong id="camMedian">–</strong></div><div><span>Max error</span><strong id="camError">–</strong></div></div><div class="cam-help" id="camFitMessage"></div><label class="cam-check" id="camFreshCheck" hidden><input id="camFreshOK" type="checkbox"> I checked the overlay against the actual wires and the board is empty.</label><div class="cam-actions"><button class="btn outline" id="camEdit">Edit points</button><button class="btn outline" id="camRedo">Start over</button><button class="btn green" id="camArm">Start watching</button></div></div>
- <div id="camWatch" hidden><div class="cam-metrics"><div><span>Draft darts</span><strong id="camDraftCount">0 / 3</strong></div><div><span>Last suggestion</span><strong id="camLastDraft">–</strong></div><div><span>Detector</span><strong id="camDetector">Ready</strong></div></div><label class="cam-check"><input id="camAutoDraft" type="checkbox" checked> Auto-fill provisional dart scores (experimental)</label><div class="cam-actions"><button class="btn green" id="camReviewVisit">Review / confirm visit</button></div><div class="cam-actions"><button class="btn outline" id="camManual">Review current frame</button><button class="btn outline" id="camMiss">Record miss / bounce-out</button></div><p class="cam-help">Wait about a second between throws. Automatic scores are estimates; check and edit all darts before confirming. Unclear changes require individual review. A bounce-out still needs manual entry. Turn off auto-fill to check each dart individually.</p></div>
+ <div id="camResult" hidden><div class="cam-metrics"><div><span>Projected diameter</span><strong id="camDiameter">–</strong></div><div><span>Check median</span><strong id="camMedian">–</strong></div><div><span>Max error</span><strong id="camError">–</strong></div></div><div class="cam-help" id="camFitMessage"></div><div class="cam-actions"><button class="btn outline" id="camEdit">Edit points</button><button class="btn outline" id="camRedo">Start over</button><button class="btn green" id="camArm">Start watching</button></div></div>
+ <div id="camVerify" hidden><h3 class="cam-verify-title">Confirm the live board</h3><p class="cam-help" id="camVerifyMessage">Check that the green rings and radial lines match the actual wires, and the yellow 20 is on double 20. Remove every dart before confirming.</p><div class="cam-actions"><button class="btn green" id="camConfirmLive">Aligned &amp; empty — start scoring</button><button class="btn outline" id="camAdjustLive">Adjust overlay</button></div><p class="cam-help">This uses your visual confirmation instead of repeating automatic alignment. If the overlay is wrong, adjust it; do not start scoring.</p></div>
+ <div id="camWatch" hidden><div class="cam-metrics"><div><span>Draft darts</span><strong id="camDraftCount">0 / 3</strong></div><div><span>Last suggestion</span><strong id="camLastDraft">–</strong></div><div><span>Detector</span><strong id="camDetector">Ready</strong></div></div><label class="cam-check"><input id="camShowLive" type="checkbox"> Show live camera preview (diagnostics)</label><label class="cam-check"><input id="camAutoDraft" type="checkbox" checked> Auto-fill provisional dart scores (experimental)</label><div class="cam-actions"><button class="btn green" id="camReviewVisit">Review / confirm visit</button></div><div class="cam-actions"><button class="btn outline" id="camManual">Review current frame</button><button class="btn outline" id="camMiss">Record miss / bounce-out</button></div><p class="cam-help">Wait about a second between throws. Automatic scores are estimates; check and edit all darts before confirming. Unclear changes require individual review. A bounce-out still needs manual entry. Turn off auto-fill to check each dart individually.</p></div>
  <div id="camReview" hidden><div class="cam-review"><span class="tag" id="camCandidateTag">Review required</span><h3 id="camCandidate">Select impact point</h3><p id="camReviewText">Tap the actual contact point, or choose the correct segment.</p><label for="camToken">Correct score</label><select id="camToken"><option value="">Select a score</option>${tokens.map(t=>'<option value="'+t+'">'+label(t)+'</option>').join('')}</select><div class="cam-actions"><button class="btn outline" id="camReject">Not a dart</button><button class="btn green" id="camAccept" disabled>Add to visit</button></div></div></div>
  <div id="camClear" hidden><div class="cam-help">Remove all darts after confirming the visit, then wait for the board to become clear. Verify it yourself before re-arming.</div><div class="cam-actions"><button class="btn green" id="camResume" disabled>Board clear · resume</button><button class="btn outline" id="camRecheck">Recalibrate</button></div></div>
  <details class="cam-data"><summary>Camera diagnostics &amp; training data</summary><p class="cam-help">Images are never emailed or sent to an API. Opt in to retain cropped before/after board images locally. Export only when you are happy to share them.</p><label class="cam-check"><input id="camRecord" type="checkbox"> Save labelled throw samples on this device</label><p class="cam-help">Automatic samples are saved only after you confirm the visit. Turn off auto-fill to label the precise dart contact point as well.</p><div class="cam-metrics"><div><span>Saved samples</span><strong id="camSamples">0</strong></div><div><span>Frame processing</span><strong id="camFps">–</strong></div><div><span>Change area</span><strong id="camChange">–</strong></div><div><span>Startup alignment</span><strong id="camAlignment">–</strong></div></div><div class="cam-actions"><button class="btn outline" id="camExport">Export samples</button><button class="btn outline" id="camDelete">Delete samples</button></div><a class="btn outline full" href="./replay.html">Replay exported samples</a></details>
  `;this.el={};for(const el of this.root.querySelectorAll('[id]'))this.el[el.id]=el;const e=this.el;this.video=e.camVideo;this.overlay=e.camOverlay;
- const on=(key,fn)=>e[key].addEventListener('click',fn);on('camStart',()=>this.start());on('camStop',()=>this.stop('Camera stopped. Manual scoring still works.'));on('camCalibrate',()=>this.beginCalibration(false,true));on('camManualCalibrate',()=>this.beginCalibration(false,false));on('camReuse',()=>this.beginCalibration(true));on('camNext',()=>this.nextPoint());on('camPrev',()=>this.previousPoint());on('camRedo',()=>this.beginCalibration(false,true));on('camEdit',()=>this.editCalibration());on('camRotateLeft',()=>this.rotateProposal(-2));on('camRotateRight',()=>this.rotateProposal(2));on('camArm',()=>this.arm());e.camFreshOK.addEventListener('change',()=>{e.camArm.disabled=!this.profile?.valid||!e.camFreshOK.checked});on('camManual',()=>this.manualReview());on('camReviewVisit',()=>this.reviewVisit?.());on('camMiss',()=>this.reviewMiss());on('camReject',()=>this.reject());on('camAccept',()=>this.accept());on('camResume',()=>this.resume());on('camRecheck',()=>this.recalibrate());on('camExport',()=>this.export());on('camDelete',()=>this.clearData());e.camToken.addEventListener('change',()=>this.selectToken());this.overlay.addEventListener('pointerdown',ev=>{this.pointAt(ev);if(this.mode==='mark'&&!this.autoBusy&&ev.isPrimary!==false){this.dragId=ev.pointerId;this.overlay.setPointerCapture?.(ev.pointerId)}});this.overlay.addEventListener('pointermove',ev=>{if(this.mode==='mark'&&this.dragId===ev.pointerId)this.pointAt(ev)});for(const event of ['pointerup','pointercancel','lostpointercapture'])this.overlay.addEventListener(event,()=>{this.dragId=null});this.overlay.addEventListener('keydown',ev=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];if(d){ev.preventDefault();this.nudge(...d)}});this.root.querySelectorAll('[data-nudge]').forEach(b=>b.addEventListener('click',()=>this.nudge(...b.dataset.nudge.split(',').map(Number))));this.video.addEventListener('resize',()=>{if(this.profile&&this.stream&&(this.video.videoWidth!==this.profile.width||this.video.videoHeight!==this.profile.height))this.pause('Camera resolution or orientation changed. Recalibrate.')});
+ const on=(key,fn)=>e[key].addEventListener('click',fn);on('camStart',()=>this.start());on('camStop',()=>this.stop('Camera stopped. Manual scoring still works.'));on('camCalibrate',()=>this.beginCalibration(false,true));on('camManualCalibrate',()=>this.beginCalibration(false,false));on('camReuse',()=>this.beginCalibration(true));on('camRecoverView',()=>this.recoverView());on('camNext',()=>this.nextPoint());on('camPrev',()=>this.previousPoint());on('camRedo',()=>this.beginCalibration(false,true));on('camEdit',()=>this.editCalibration());on('camRotateLeft',()=>this.rotateProposal(-2));on('camRotateRight',()=>this.rotateProposal(2));on('camArm',()=>this.arm());on('camConfirmLive',()=>this.confirmLiveView());on('camAdjustLive',()=>this.adjustLiveView());e.camShowLive.addEventListener('change',()=>this.updateReferenceView());on('camManual',()=>this.manualReview());on('camReviewVisit',()=>this.reviewVisit?.());on('camMiss',()=>this.reviewMiss());on('camReject',()=>this.reject());on('camAccept',()=>this.accept());on('camResume',()=>this.resume());on('camRecheck',()=>this.recalibrate());on('camExport',()=>this.export());on('camDelete',()=>this.clearData());e.camToken.addEventListener('change',()=>this.selectToken());this.overlay.addEventListener('pointerdown',ev=>{this.pointAt(ev);if(this.mode==='mark'&&!this.autoBusy&&ev.isPrimary!==false){this.dragId=ev.pointerId;this.overlay.setPointerCapture?.(ev.pointerId)}});this.overlay.addEventListener('pointermove',ev=>{if(this.mode==='mark'&&this.dragId===ev.pointerId)this.pointAt(ev)});for(const event of ['pointerup','pointercancel','lostpointercapture'])this.overlay.addEventListener(event,()=>{this.dragId=null});this.overlay.addEventListener('keydown',ev=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];if(d){ev.preventDefault();this.nudge(...d)}});this.root.querySelectorAll('[data-nudge]').forEach(b=>b.addEventListener('click',()=>this.nudge(...b.dataset.nudge.split(',').map(Number))));this.video.addEventListener('resize',()=>{if(this.profile&&this.stream&&(this.video.videoWidth!==this.profile.width||this.video.videoHeight!==this.profile.height))this.pause('Camera resolution or orientation changed. Recalibrate.')});
  }
  open(){this.root.hidden=false;this.root.scrollIntoView({behavior:'smooth',block:'start'});}
- setMode(mode,message){this.mode=mode;const e=this.el;this.overlay.style.touchAction=mode==='mark'?'none':'manipulation';const names={idle:'Off',starting:'Connecting',live:'Setup',mark:'Calibrating',result:'Check calibration',arming:'Stabilising',watch:'Watching',review:'Review needed',clear:'Wait for clear board',paused:'Paused'};e.camState.textContent=names[mode]||mode;e.camState.className='tag '+(['watch','result'].includes(mode)?'green':['review','paused'].includes(mode)?'red':'');if(message)e.camMessage.textContent=message;e.camStage.hidden=!this.stream&&mode!=='starting';e.camStart.hidden=!!this.stream||mode==='starting';e.camStop.hidden=!this.stream&&mode!=='starting';e.camSetup.hidden=!['live','paused'].includes(mode)||!this.stream;e.camMark.hidden=mode!=='mark';e.camResult.hidden=mode!=='result';e.camWatch.hidden=mode!=='watch';e.camReview.hidden=mode!=='review';e.camClear.hidden=mode!=='clear';const frozen=['mark','result','review'].includes(mode);this.overlay.hidden=!frozen;this.video.hidden=frozen;e.camLive.hidden=frozen||!this.stream;e.camLive.textContent=mode==='watch'?'WATCHING · SCORING':mode==='arming'?'SETTLING · DO NOT THROW':mode==='clear'?'CLEAR BOARD · NOT SCORING':'PREVIEW · NOT SCORING';e.camLive.className='cam-live '+(mode==='watch'?'scoring':'preview');this.onStatus?.(mode,message);}
- async start(){if(this.stream||this.mode==='starting')return;this.open();if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){this.setMode('idle','Camera access requires a secure HTTPS page (or same-device localhost). Open the GitHub Pages URL in Safari. Manual scoring is available.');return}const token=++this.captureToken;this.setMode('starting','Requesting rear camera permission…');let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}}});if(token!==this.captureToken){stream.getTracks().forEach(t=>t.stop());return}this.stream=stream;this.video.srcObject=stream;await this.video.play();if(!this.video.videoWidth)await new Promise((res,rej)=>{const timer=setTimeout(()=>rej(Error('Camera frame timeout')),7000);this.video.addEventListener('loadedmetadata',()=>{clearTimeout(timer);res()},{once:true})});if(token!==this.captureToken)return;const track=stream.getVideoTracks()[0],settings=track?.getSettings?.()||{};this.device={label:track?.label||'Rear camera requested',width:this.video.videoWidth,height:this.video.videoHeight,frameRate:settings.frameRate||null,deviceId:settings.deviceId||null};this.el.camMeta.textContent='v'+CAMERA_VERSION+' · '+this.device.width+' × '+this.device.height+' px · '+(settings.frameRate?Math.round(settings.frameRate)+' fps requested/negotiated':'frame rate not reported')+' · '+this.device.label;track?.addEventListener('ended',()=>this.stop('The camera stream ended. Reopen to continue.'));track?.addEventListener('mute',()=>{if(this.stream)this.pause('The camera feed was interrupted. Verify setup again.')});this.saved=this.readProfile();this.el.camReuse.hidden=!this.saved;this.el.camSafe.checked=false;this.setMode('live','Frame the entire board, including the number ring. Use normal rear lens and consistent lighting. Tap Calibrate board when it is empty.');try{this.wake=await navigator.wakeLock?.request('screen');if(token!==this.captureToken&&this.wake)await this.wake.release()}catch{} }catch(err){if(token!==this.captureToken)return;const denied=err.name==='NotAllowedError'||err.name==='PermissionDeniedError';this.stop(denied?'Camera permission denied. In Safari settings allow camera access, then try again.':'Camera unavailable: '+(err.message||err.name)+'. Try Safari on the iPhone.');}}
- stop(message='Camera stopped.'){this.captureToken++;clearInterval(this.timer);this.timer=null;const s=this.stream;this.stream=null;if(s)s.getTracks().forEach(t=>t.stop());this.video.srcObject=null;this.wake?.release?.().catch(()=>{});this.wake=null;this.profile=null;this.autoBusy=false;this.autoProposal=null;this.autoPoints=null;this.editPoints=null;this.autoSamples?.clear();this.frame=null;this.lastCandidate=null;this.baseline=null;this.baselineCrop=null;this.empty=null;this.pending=null;this.el.camMeta.textContent='v'+CAMERA_VERSION+' · No stream';this.el.camSafe.checked=false;this.setMode('idle',message);}
- pause(msg){if(!this.stream)return;clearInterval(this.timer);this.timer=null;this.profile=null;this.pending=null;this.el.camSafe.checked=false;this.setMode('paused',msg);this.saved=this.readProfile();this.el.camReuse.hidden=!this.saved}
+ setMode(mode,message){this.mode=mode;const e=this.el;this.overlay.style.touchAction=mode==='mark'?'none':'manipulation';const names={idle:'Off',starting:'Connecting',live:'Setup',mark:'Calibrating',result:'Check calibration',arming:'Stabilising',verify:'Verify live view',watch:'Watching',review:'Review needed',clear:'Wait for clear board',paused:'Paused'};e.camState.textContent=names[mode]||mode;e.camState.className='tag '+(['watch','result'].includes(mode)?'green':['review','paused'].includes(mode)?'red':'');if(message)e.camMessage.textContent=message;e.camStage.hidden=!this.stream&&mode!=='starting';e.camStart.hidden=!!this.stream||mode==='starting';e.camStop.hidden=!this.stream&&mode!=='starting';e.camSetup.hidden=!['live','paused'].includes(mode)||!this.stream;e.camMark.hidden=mode!=='mark';e.camResult.hidden=mode!=='result';e.camVerify.hidden=mode!=='verify';e.camWatch.hidden=mode!=='watch';e.camReview.hidden=mode!=='review';e.camClear.hidden=mode!=='clear';const frozen=['mark','result','review'].includes(mode);this.overlay.hidden=!frozen&&mode!=='verify';e.camStage.classList.toggle('live-overlay',mode==='verify');this.video.hidden=frozen;e.camLive.hidden=frozen||!this.stream;e.camLive.textContent=mode==='watch'?'WATCHING · SCORING':mode==='arming'?'SETTLING · DO NOT THROW':mode==='verify'?'VERIFY · NOT SCORING':mode==='clear'?'CLEAR BOARD · NOT SCORING':'PREVIEW · NOT SCORING';e.camLive.className='cam-live '+(mode==='watch'?'scoring':'preview');this.updateReferenceView();this.onStatus?.(mode,message);}
+ async start(){if(this.stream||this.mode==='starting')return;this.open();if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){this.setMode('idle','Camera access requires a secure HTTPS page (or same-device localhost). Open the GitHub Pages URL in Safari. Manual scoring is available.');return}const token=++this.captureToken;this.setMode('starting','Requesting rear camera permission…');let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}}});if(token!==this.captureToken){stream.getTracks().forEach(t=>t.stop());return}this.stream=stream;this.video.srcObject=stream;await this.video.play();if(!this.video.videoWidth)await new Promise((res,rej)=>{const timer=setTimeout(()=>rej(Error('Camera frame timeout')),7000);this.video.addEventListener('loadedmetadata',()=>{clearTimeout(timer);res()},{once:true})});if(token!==this.captureToken)return;const track=stream.getVideoTracks()[0],settings=track?.getSettings?.()||{};this.device={label:track?.label||'Rear camera requested',width:this.video.videoWidth,height:this.video.videoHeight,frameRate:settings.frameRate||null,deviceId:settings.deviceId||null};this.el.camMeta.textContent='v'+CAMERA_VERSION+' · '+this.device.width+' × '+this.device.height+' px · '+(settings.frameRate?Math.round(settings.frameRate)+' fps requested/negotiated':'frame rate not reported')+' · '+this.device.label;track?.addEventListener('ended',()=>this.stop('The camera stream ended. Reopen to continue.'));track?.addEventListener('mute',()=>{if(this.stream)this.pause('The camera feed was interrupted. Verify setup again.')});this.saved=this.readProfile();this.el.camReuse.hidden=!this.saved;if(this.el.camRecoverView)this.el.camRecoverView.hidden=true;this.recoveryProfile=null;this.el.camSafe.checked=false;this.setMode('live','Frame the entire board, including the number ring. Use normal rear lens and consistent lighting. Tap Calibrate board when it is empty.');try{this.wake=await navigator.wakeLock?.request('screen');if(token!==this.captureToken&&this.wake)await this.wake.release()}catch{} }catch(err){if(token!==this.captureToken)return;const denied=err.name==='NotAllowedError'||err.name==='PermissionDeniedError';this.stop(denied?'Camera permission denied. In Safari settings allow camera access, then try again.':'Camera unavailable: '+(err.message||err.name)+'. Try Safari on the iPhone.');}}
+ stop(message='Camera stopped.'){this.captureToken++;clearInterval(this.timer);this.timer=null;const s=this.stream;this.stream=null;if(s)s.getTracks().forEach(t=>t.stop());this.video.srcObject=null;this.wake?.release?.().catch(()=>{});this.wake=null;this.profile=null;this.autoBusy=false;this.autoProposal=null;this.autoPoints=null;this.editPoints=null;this.autoSamples?.clear();this.frame=null;this.referenceFrame=null;this.lastCandidate=null;this.baseline=null;this.baselineCrop=null;this.empty=null;this.pending=null;this.recoveryProfile=null;if(this.el.camRecoverView)this.el.camRecoverView.hidden=true;this.el.camMeta.textContent='v'+CAMERA_VERSION+' · No stream';this.el.camSafe.checked=false;this.setMode('idle',message);}
+ pause(msg){if(!this.stream)return;clearInterval(this.timer);this.timer=null;this.recoveryProfile=this.profile?.valid&&this.video.videoWidth===this.profile.width&&this.video.videoHeight===this.profile.height?this.profile:null;this.profile=null;this.pending=null;this.el.camSafe.checked=false;this.setMode('paused',msg);this.saved=this.readProfile();this.el.camReuse.hidden=!this.saved;if(this.el.camRecoverView)this.el.camRecoverView.hidden=!this.recoveryProfile}
  readProfile(){try{const p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'null');if(p?.valid&&p.width===this.video.videoWidth&&p.height===this.video.videoHeight&&Array.isArray(p.points)&&p.points.length===LANDMARKS.length)return p}catch{}return null}
  capture(){if(!this.stream||this.video.readyState<2)throw Error('No usable camera frame');const w=this.video.videoWidth,h=this.video.videoHeight;const c=canvas(w,h);c.getContext('2d').drawImage(this.video,0,0,w,h);return c}
  beginCalibration(reuse,auto=false){
@@ -46,7 +47,7 @@ export class CameraLab{
   if(!this.el.camSafe.checked){this.notify('Confirm that the board is empty and mount is safe.',true);this.el.camSafe.focus();return}
   try{
    this.frame=this.capture();this.reuse=!!(reuse&&this.saved);this.points=this.reuse?this.saved.points.slice(0,8).map(p=>[...p]):[];
-   this.point=null;this.profile=null;this.autoProposal=null;this.autoPoints=null;this.editPoints=null;this.rotation=0;this.autoBusy=false;this.freshCheck=false;this.el.camFreshCheck.hidden=true;this.el.camFreshOK.checked=false;this.el.camArm.textContent='Start watching';
+   this.point=null;this.profile=null;this.autoProposal=null;this.autoPoints=null;this.editPoints=null;this.rotation=0;this.autoBusy=false;this.el.camArm.textContent='Start watching';
    this.overlay.width=this.frame.width;this.overlay.height=this.frame.height;
    this.setMode('mark',this.reuse?'Verify four independent landmarks against the saved geometry.':'Select eight fitting landmarks and four validation points. Use the magnifier for precision.');
    this.renderMark();
@@ -70,7 +71,7 @@ export class CameraLab{
  }
  loadPoint(){const i=this.points.length,p=this.editPoints?.[i]||this.autoPoints?.[i];this.point=p?[...p]:null}
  rotateProposal(step){if(!this.autoProposal||this.points.length||this.editPoints)return;this.rotation=(this.rotation+step+20)%20;this.autoPoints=pointsFromProposal(this.autoProposal,this.rotation);this.loadPoint();this.renderMark()}
- editCalibration(){if(!this.frame||!this.points.length)return;this.editPoints=this.points.map(p=>[...p]);this.points=[];this.reuse=false;this.point=null;this.profile=null;this.freshCheck=false;if(this.el.camFreshCheck)this.el.camFreshCheck.hidden=true;if(this.el.camFreshOK)this.el.camFreshOK.checked=false;this.el.camArm.textContent='Start watching';this.loadPoint();this.setMode('mark','Review or adjust any of the previously confirmed points.');this.renderMark()}
+ editCalibration(){if(!this.frame||!this.points.length)return;this.editPoints=this.points.map(p=>[...p]);this.points=[];this.reuse=false;this.point=null;this.profile=null;this.el.camArm.textContent='Start watching';this.loadPoint();this.setMode('mark','Review or adjust any of the previously confirmed points.');this.renderMark()}
  renderMark(){
   const idx=this.points.length,l=LANDMARKS[idx];if(!l)return;
   this.el.camStep.textContent=(idx+1)+' / '+LANDMARKS.length+(l.fit?' · Fit':' · Verify');this.el.camLandmark.textContent=l.label;
@@ -118,55 +119,118 @@ export class CameraLab{
   }
   return null;
  }
- refreshCalibrationView(full,message){
-  this.frame=full;this.points=this.profile.points.map(p=>[...p]);this.freshCheck=true;this.el.camFreshCheck.hidden=false;this.el.camFreshOK.checked=false;this.el.camArm.disabled=true;this.el.camArm.textContent='Verify & start watching';
-  if(this.el.camDiameter)this.el.camDiameter.textContent=Math.round(this.profile.minor)+' px';if(this.el.camMedian)this.el.camMedian.textContent=this.profile.median.toFixed(1)+' mm';if(this.el.camError)this.el.camError.textContent=this.profile.max.toFixed(1)+' mm';this.el.camFitMessage.textContent=message+' Check the overlay against the actual wires. Edit points if it no longer fits; confirm that the board is empty.';
-  this.overlay.width=full.width;this.overlay.height=full.height;this.setMode('result','Camera preview changed. Calibration retained: verify the refreshed empty-board view rather than starting from scratch.');this.redraw();
+ // Preserve the approved empty board visually and in detector memory. During
+ // scoring, keep the video playing in the DOM behind an opaque reference canvas
+ // instead of display:none (which can stall iOS camera playback).
+ updateReferenceView(){
+  const e=this.el;if(!e.camReference||!e.camStage)return;
+  const scoring=['watch','clear'].includes(this.mode),showLive=!!e.camShowLive?.checked&&this.mode==='watch',reference=!!(scoring&&this.referenceFrame&&!showLive);
+  e.camReference.hidden=!reference;e.camStage.classList.toggle('reference-visible',!!reference);
+  if(scoring)e.camLive.textContent=this.mode==='watch'?(reference?'WATCHING · EMPTY-BOARD REFERENCE':'WATCHING · LIVE PREVIEW'):(reference?'CLEAR BOARD · REFERENCE':'CLEAR BOARD · NOT SCORING');
+ }
+ drawReference(full){
+  this.referenceFrame=full;
+  const c=this.el.camReference;if(!c)return;
+  c.width=full.width;c.height=full.height;const ctx=c.getContext('2d');ctx.drawImage(full,0,0);drawOverlay(ctx,this.profile);
+ }
+ recoverView(){
+  if(this.mode!=='paused'||!this.recoveryProfile||!this.stream)return;
+  if((this.getVisitCount?.()||0)>0){this.notify('Finish or correct the current visit manually, confirm it, and remove all darts before resuming the camera.',true);return}
+  if(!this.el.camSafe.checked){this.notify('Confirm the board is empty and the mount is stable first.',true);return}
+  const p=this.recoveryProfile;
+  if(this.video.videoWidth!==p.width||this.video.videoHeight!==p.height){this.notify('Camera resolution changed. Recalibrate.',true);return}
+  this.profile=p;this.verifyLiveView('Previous calibration retained. Scoring is paused until you explicitly confirm this live view.');
+ }
+ // The fallback is a live transparent overlay, not another frozen
+ // calibration cycle. Human visual verification is the explicit decision gate.
+ verifyLiveView(message){
+  this.points=this.profile.points.map(p=>[...p]);
+  this.el.camVerifyMessage.textContent=message+' Check the green lines against the actual wires, and the yellow 20 against double 20. The board must be empty.';
+  this.setMode('verify','Calibration retained. Confirm the live view once to start scoring. Do not throw yet.');
+  this.drawLiveOverlay();
+ }
+ drawLiveOverlay(){
+  if(!this.profile?.valid)return;
+  const c=this.overlay;c.width=this.profile.width;c.height=this.profile.height;
+  const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);drawOverlay(ctx,this.profile);
+  marker(ctx,project(this.profile.inverse,polar(166,0)),'#ffda55','20',c.width/1000);
+ }
+ adjustLiveView(){
+  if(this.mode!=='verify'||!this.stream||!this.profile?.valid)return;
+  try{
+   this.frame=this.capture();this.points=this.profile.points.map(p=>[...p]);
+   this.overlay.width=this.frame.width;this.overlay.height=this.frame.height;this.editCalibration();
+  }catch(e){this.notify('Unable to capture current view: '+e.message,true)}
+ }
+ confirmLiveView(){
+  if(this.mode!=='verify'||!this.stream||!this.profile?.valid)return;
+  // This is the frame the user visually approves. Do not rerun automatic
+  // matching or return to calibration merely because matching confidence is low.
+  try{
+   if(this.video.videoWidth!==this.profile.width||this.video.videoHeight!==this.profile.height){
+    this.pause('Camera size or orientation changed. Recalibrate.');return
+   }
+   const full=this.capture();this.startWatch(full,'Manually verified');
+  }catch(e){this.el.camMessage.textContent='Could not start scoring: '+e.message+'. Keep the board empty and try confirming the live view again.'}
+ }
+ startWatch(full,alignment){
+  const p=this.profile,fresh=this.frameData(full);
+  this.empty=fresh.gray;this.referenceSignature=this.getSignature(fresh);this.resetWatch(fresh,full);this.drawReference(full);if(this.el.camShowLive)this.el.camShowLive.checked=false;
+  // Keep the accepted empty view for recovery/diagnostics, not as a second
+  // startup acceptance condition.
+  this.frame=null;this.driftFrames=0;this.lastVideoTime=-1;this.lastFrameAt=performance.now();this.el.camLastDraft.textContent='–';this.refreshVisitStatus();this.detectorState('Ready');
+  try{localStorage.setItem(PROFILE_KEY,JSON.stringify({...p,device:this.device?.label}))}catch{}
+  if(this.el.camAlignment)this.el.camAlignment.textContent=alignment;
+  clearInterval(this.timer);this.timer=null;
+  this.setMode('watch','Watching. The live feed is analysed behind the approved empty-board reference. Throw one dart and wait for a provisional score.');this.timer=setInterval(()=>this.tick(),200)
  }
  async arm(){
   if(this.mode!=='result'||!this.profile?.valid||!this.stream||!this.frame)return;
-  if(this.freshCheck&&!this.el.camFreshOK.checked)return;
-  const token=this.captureToken,profile=this.profile,manuallyChecked=!!this.freshCheck;
+  const token=this.captureToken,profile=this.profile;
   try{
    if(this.video.videoWidth!==profile.width||this.video.videoHeight!==profile.height){this.pause('Camera resolution or orientation changed. Recalibrate.');return}
    const old=this.frameData(this.frame);clearInterval(this.timer);this.timer=null;this.setMode('arming','Waiting for the camera to settle. Keep the mount still, keep the board empty and do not throw until Watching appears.');
    const settled=await this.settledFrame(token);
    if(token!==this.captureToken||this.mode!=='arming'||!this.stream)return;
-   if(!settled){this.setMode('result','Camera is not yet stable or no fresh frames arrived. Keep the empty board and mount still, then press Start watching again.');return}
+   // If the camera preview is healthy but timestamps or exposure prevented
+   // automatic settlement, permit the explicit current-view verification.
+   if(!settled){
+    if(this.video.readyState>=2&&this.video.videoWidth===profile.width&&this.video.videoHeight===profile.height){
+     this.verifyLiveView('Automatic settling timed out. If the live image is steady and correctly aligned, confirm it.');return
+    }
+    this.setMode('result','No usable fresh frame. Keep the board empty, then press Start watching again.');return
+   }
    const {full,f}=settled,match=registerView(old.gray,f.gray,old.w,old.h,this.viewAnchors(profile,old));
-   if(!match.ok){this.refreshCalibrationView(full,match.reason+'.');return}
-   // The matching coordinates are in the original crop. Translate all
-   // calibrated landmarks together, then recalculate the projection/bounds.
+   if(!match.ok){this.verifyLiveView('Automatic alignment could not verify the view ('+match.reason+').');return}
    let corrected=profile;
    if(match.dx||match.dy){
     const sx=match.dx*profile.bounds.w/old.w,sy=match.dy*profile.bounds.h/old.h;
     corrected=calibrate(profile.points.map(([x,y])=>[x+sx,y+sy]),profile.width,profile.height);
-    if(!corrected.valid){this.refreshCalibrationView(full,'The shifted board is too close to the frame edge or no longer meets calibration limits.');return}
-   }
-   // If a clearly local change occurred while settling (for example a dart
-   // thrown before Watching), let the user inspect the fresh empty-board view.
-   if(!manuallyChecked){
-    const aligned=alignedReference(old.gray,f.gray,old.w,old.h,match.dx,match.dy),change=findChange(aligned.gray,f.gray,f.w,f.h);
-    if(change.kind==='candidate'&&!change.multiple&&change.componentPixels>=28&&change.fraction<.018){
-     this.profile=corrected;this.refreshCalibrationView(full,'A local change appeared during startup. Remove any darts before accepting this view.');return
-    }
+    if(!corrected.valid){this.verifyLiveView('Automatic adjustment was not valid. Check the original overlay or adjust the points.');return}
    }
    this.profile=corrected;this.points=corrected.points.map(p=>[...p]);
-   const fresh=this.frameData(full);
-   try{localStorage.setItem(PROFILE_KEY,JSON.stringify({...corrected,device:this.device?.label}))}catch{}
-   this.empty=fresh.gray;this.referenceSignature=this.getSignature(fresh);this.resetWatch(fresh,full);this.frame=null;this.freshCheck=false;this.driftFrames=0;this.lastVideoTime=-1;this.el.camLastDraft.textContent='–';this.refreshVisitStatus();this.detectorState('Ready');
-   if(this.el.camAlignment)this.el.camAlignment.textContent=match.dx||match.dy?'Aligned '+Math.hypot(match.dx,match.dy).toFixed(1)+' px':'Matched';
-   this.setMode('watch','Watching. The empty-board reference is ready. Throw one dart and wait for a provisional score.');this.timer=setInterval(()=>this.tick(),200);
+   const aligned=alignedReference(old.gray,f.gray,old.w,old.h,match.dx,match.dy),change=findChange(aligned.gray,f.gray,f.w,f.h);
+   if(change.kind==='candidate'&&!change.multiple&&change.componentPixels>=28&&change.fraction<.018){
+    this.verifyLiveView('A local change appeared during startup. Remove any darts and check the board.');return
+   }
+   this.startWatch(full,match.dx||match.dy?'Aligned '+Math.hypot(match.dx,match.dy).toFixed(1)+' px':'Matched');
   }catch(e){
    if(token!==this.captureToken||this.mode!=='arming'&&this.mode!=='result')return;
-   if(this.profile?.valid&&this.frame){this.setMode('result','Could not start watching: '+e.message+'. Check the camera and try again.')}
+   if(this.profile?.valid&&this.video.readyState>=2&&this.video.videoWidth===profile.width&&this.video.videoHeight===profile.height){
+    this.verifyLiveView('Automatic startup check failed ('+e.message+').');
+   }else if(this.profile?.valid&&this.frame){this.setMode('result','Could not start watching: '+e.message+'. Check the camera and try again.')}
    else this.pause('Could not start watching: '+e.message);
   }
  }
  tick(){
   if(!this.stream||!this.profile||!['watch','clear'].includes(this.mode)||this.video.readyState<2)return;
   if(this.video.videoWidth!==this.profile.width||this.video.videoHeight!==this.profile.height){this.pause('Resolution changed; recalibrate.');return}
-  if(this.video.currentTime===this.lastVideoTime)return;this.lastVideoTime=this.video.currentTime;
+  if(this.video.currentTime===this.lastVideoTime){
+   if(this.lastFrameAt&&performance.now()-this.lastFrameAt>1500){
+    this.detectorState('Feed stalled');this.el.camMessage.textContent='No new camera frames. Stop throwing and enable Show live camera preview to check the feed.';
+    if(this.video.paused)try{this.video.play()?.catch(()=>{})}catch{}
+   }return
+  }this.lastVideoTime=this.video.currentTime;this.lastFrameAt=performance.now();
   let started=performance.now();
   try{
    const f=this.frameData(),motion=diff(this.previous||f.gray,f.gray).fraction;this.previous=f.gray;this.stable=motion<.002?this.stable+1:0;
@@ -178,7 +242,7 @@ export class CameraLab{
    // Small darts must not be rejected solely by whole-frame change percentage.
    const candidate=findChange(this.baseline,f.gray,f.w,f.h);this.el.camChange.textContent=(candidate.fraction*100).toFixed(3)+'%';this.el.camFps.textContent=Math.round(performance.now()-started)+' ms/frame';
    if(candidate.kind==='blocked'){this.lastCandidate=null;this.detectorState('Obstructed');this.el.camMessage.textContent='Large change or obstruction; clear the view. No dart added.';return}
-   if(candidate.kind==='none'){this.lastCandidate=null;this.detectorState('Watching');this.el.camMessage.textContent='Watching for the next visible dart. If no draft appears, use Review current frame.';return}
+   if(candidate.kind==='none'){this.lastCandidate=null;this.detectorState('Watching');this.el.camMessage.textContent='Watching the hidden live feed for the next dart. If no draft appears, use Review current frame.';return}
    if(!sameChange(this.lastCandidate,candidate)){this.lastCandidate=candidate;this.detectorState('Checking');return}
    this.lastCandidate=null;this.handleStableChange(candidate);
   }catch(e){this.pause('Camera processing paused: '+e.message)}

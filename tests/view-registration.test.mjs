@@ -37,29 +37,49 @@ test('bounded translation is corrected, larger movement is withheld',()=>{
 });
 test('blank/blocked preview cannot be verified',()=>assert.equal(registerView(empty,new Uint8Array(w*h).fill(80),w,h,anchors).ok,false));
 function lab(fresh){
- const x=Object.create(CameraLab.prototype),el=Object.fromEntries(['camFreshCheck','camFreshOK','camArm','camFitMessage','camLastDraft','camDraftCount','camReviewVisit','camDetector','camAlignment'].map(k=>[k,{}]));
+ const x=Object.create(CameraLab.prototype),el=Object.fromEntries(['camVerifyMessage','camMessage','camArm','camFitMessage','camLastDraft','camDraftCount','camReviewVisit','camDetector','camAlignment'].map(k=>[k,{}]));
  const frame={width:1080,height:1920,gray:empty},full={width:1080,height:1920,gray:fresh};
- Object.assign(x,{stream:{},mode:'result',profile,frame,points:profile.points,el,overlay:{},captureToken:1,video:{videoWidth:1080,videoHeight:1920},setMode(mode,message){this.mode=mode;this.message=message},frameData(frame){return {gray:frame?.gray||fresh,w,h}},async settledFrame(){return {full,f:{gray:fresh,w,h}}},crop(frame){return frame},redraw(){},getVisitCount:()=>0});
+ Object.assign(x,{stream:{},mode:'result',profile,frame,points:profile.points,el,overlay:{},captureToken:1,video:{videoWidth:1080,videoHeight:1920,readyState:4},setMode(mode,message){this.mode=mode;this.message=message},frameData(frame){return {gray:frame?.gray||fresh,w,h}},async settledFrame(){return {full,f:{gray:fresh,w,h}}},crop(frame){return frame},capture(){return full},drawLiveOverlay(){},redraw(){},getVisitCount:()=>0});
  return x;
 }
 test('actual startup method enters watching after tolerating shifted/exposure-changed camera frame',async()=>{
  const current=transformed(3,-2,.65,40),x=lab(current);
  await x.arm();try{assert.equal(x.mode,'watch',x.message);assert.ok(x.timer);assert.equal(x.empty,current);assert.ok(x.profile.points[0][0]>profile.points[0][0]);console.log('Startup simulation: old gate=',(diff(empty,current).fraction*100).toFixed(1)+'%; new state=',x.mode,x.el.camAlignment.textContent)}finally{clearInterval(x.timer)}
 });
-test('large movement retains calibration and requires user to verify the new overlay',async()=>{
+test('large movement retains calibration and requires a single explicit live-view confirmation',async()=>{
  const current=transformed(25,-20),x=lab(current);
- await x.arm();assert.equal(x.mode,'result');assert.ok(x.profile.valid);assert.equal(x.el.camArm.disabled,true);assert.equal(x.el.camFreshCheck.hidden,false);assert.equal(x.frame.gray,current);assert.equal(x.timer,null);
- // An unchecked confirmation cannot start the detector.
- await x.arm();assert.equal(x.mode,'result');
+ await x.arm();assert.equal(x.mode,'verify');assert.ok(x.profile.valid);assert.equal(x.timer,null);
+ assert.match(x.el.camVerifyMessage.textContent,/alignment/);
+ // Pressing the original Start Watching again cannot bypass the live-view step.
+ await x.arm();assert.equal(x.mode,'verify');
+ // User corrects the physical view/visually verifies the live overlay. The
+ // accepted frame is captured here, not at a previous automatic check.
+ const verified=transformed(0,0,.8,18);
+ x.capture=()=>({width:1080,height:1920,gray:verified});
+ x.settledFrame=()=>{throw Error('Must not settle again after human confirmation')};
+ x.confirmLiveView();try{assert.equal(x.mode,'watch');assert.equal(x.empty,verified);assert.equal(x.referenceFrame.gray,verified);assert.equal(x.el.camAlignment.textContent,'Manually verified');assert.ok(x.timer)}finally{clearInterval(x.timer)}
 });
-test('timeout stays on calibration result, not a hidden scoring pause',async()=>{
- const x=lab(empty);x.settledFrame=async()=>null;await x.arm();assert.equal(x.mode,'result');assert.ok(x.profile.valid);assert.match(x.message,/not yet stable/);assert.equal(x.timer,null)
+test('settling timeout with healthy video offers live confirmation instead of a calibration loop',async()=>{
+ const x=lab(empty);x.settledFrame=async()=>null;await x.arm();assert.equal(x.mode,'verify');assert.ok(x.profile.valid);assert.match(x.el.camVerifyMessage.textContent,/settling timed out/);assert.equal(x.timer,null);
+ x.confirmLiveView();try{assert.equal(x.mode,'watch');assert.ok(x.timer)}finally{clearInterval(x.timer)}
+});
+test('no usable frame still prevents scoring',async()=>{
+ const x=lab(empty);x.video.readyState=1;x.settledFrame=async()=>null;await x.arm();assert.equal(x.mode,'result');assert.match(x.message,/No usable fresh frame/);assert.equal(x.timer,null)
 });
 test('a dart landed while settling is not silently accepted as an empty board',async()=>{
  const fresh=empty.slice();
  for(let x=200;x<236;x++)for(let y=200;y<203;y++)fresh[y*w+x]=empty[y*w+x]<120?180:35;
- const x=lab(fresh);await x.arm();
- try{assert.equal(x.mode,'result',x.message);assert.match(x.el.camFitMessage.textContent,/local change/);assert.equal(x.el.camArm.disabled,true)}finally{clearInterval(x.timer)}
+ const x=lab(fresh);await x.arm();assert.equal(x.mode,'verify',x.message);assert.match(x.el.camVerifyMessage.textContent,/local change/);assert.equal(x.timer,null);
+ // User removes the dart and confirms the new live frame.
+ x.capture=()=>({width:1080,height:1920,gray:empty});x.confirmLiveView();
+ try{assert.equal(x.mode,'watch');assert.equal(x.empty,empty)}finally{clearInterval(x.timer)}
+});
+test('reference display keeps live video rendered behind the frozen reference',()=>{
+ const x=lab(empty),classes=new Set();
+ x.el.camReference={};x.el.camStage={classList:{toggle:(k,b)=>b?classes.add(k):classes.delete(k)}};x.el.camShowLive={checked:false};x.el.camLive={};
+ x.referenceFrame={width:1080,height:1920,gray:empty};x.mode='watch';x.updateReferenceView();
+ assert.equal(x.el.camReference.hidden,false);assert.ok(classes.has('reference-visible'));assert.match(x.el.camLive.textContent,/REFERENCE/);
+ x.el.camShowLive.checked=true;x.updateReferenceView();assert.equal(x.el.camReference.hidden,true);assert.ok(!classes.has('reference-visible'));assert.match(x.el.camLive.textContent,/LIVE PREVIEW/);
 });
 test('settling waits for four newly presented stable frames, then captures a fresh image',async()=>{
  const x=lab(empty);x.mode='arming';x.video.readyState=4;x.video.currentTime=0;
@@ -76,4 +96,27 @@ test('settling does not arm from a stale preview and cancels when camera stops',
  let waits=0;x.waitFrame=async()=>{waits++};
  assert.equal(await CameraLab.prototype.settledFrame.call(x,1),null);assert.equal(waits,32);
  x.waitFrame=async()=>{x.captureToken++;x.mode='idle';x.stream=null};assert.equal(await CameraLab.prototype.settledFrame.call(x,1),null)
+});
+test('manual verification starts actual detector and uses a fixed reference plus evolving dart baseline',async()=>{
+ const x=lab(transformed(25,-20));await x.arm();assert.equal(x.mode,'verify');
+ let live=empty.slice(),drafts=[];
+ x.capture=()=>({width:1080,height:1920,gray:live.slice()});
+ x.frameData=full=>({gray:full?.gray||live.slice(),w,h});
+ Object.assign(x.el,{camAutoDraft:{checked:true},camRecord:{checked:false},camChange:{},camFps:{},camMessage:{}});
+ Object.assign(x,{onDart(t){drafts.push(t);return true},canAccept:()=>drafts.length<3,getVisitCount:()=>drafts.length,notify(){},video:{videoWidth:1080,videoHeight:1920,readyState:4,currentTime:0}});
+ x.confirmLiveView();assert.equal(x.mode,'watch');assert.deepEqual(x.referenceFrame.gray,empty);
+ function ticks(n=6){for(let i=0;i<n;i++){x.video.currentTime+=.2;x.tick()}}
+ function dart(r1,r2,a){
+  const p=pix(project(profile.inverse,polar(r1,a))),q=pix(project(profile.inverse,polar(r2,a))),steps=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])*2);
+  for(let i=0;i<=steps;i++){const u=Math.round(p[0]+(q[0]-p[0])*i/steps),v=Math.round(p[1]+(q[1]-p[1])*i/steps);for(let j=0;j<2;j++)for(let k=0;k<2;k++){const n=(v+j)*w+u+k;live[n]=empty[n]<100?180:30}}
+ }
+ try{
+  ticks();assert.deepEqual(drafts,[]);
+  dart(42,78,0);ticks();assert.deepEqual(drafts,['S20']);ticks(8);assert.deepEqual(drafts,['S20'],'existing dart is not counted again');
+  dart(45,77,90);ticks();assert.deepEqual(drafts,['S20','S6']);ticks(8);assert.equal(drafts.length,2);
+  dart(48,80,180);ticks();assert.deepEqual(drafts,['S20','S6','S3']);
+  assert.deepEqual(x.referenceFrame.gray,empty,'visible empty board stays unchanged');
+  assert.deepEqual(x.baseline,live,'current accepted comparison frame evolves after each throw');
+  console.log('Manual fallback simulation: hidden live input → S20, S6, S3; reference unchanged; no repeat counts.')
+ }finally{clearInterval(x.timer)}
 });
