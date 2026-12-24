@@ -26,3 +26,11 @@ Not verified: actual rendered browser UI, iPhone Safari/home screen/permission, 
 2. Complete iPhone 12 physical test checklist and collect a small opt-in sample export.
 3. Evaluate samples/independent attempt tally. Fix observed capture/calibration issues first.
 4. Grow labelled dataset; improve detector from measured failures; consider a compact keypoint model only if baseline shows need. Do not use a model, dataset or third-party code without licensing review. Remain free and local.
+
+# v0.1.1 — Assisted calibration
+- Start rear camera, confirm the board is empty and mount stable, then select **Auto-calibrate board**.
+- A local colour-and-geometry detector attempts to locate both scoring rings. No API, image upload or learned model is used.
+- The yellow 20 marker should sit on red double 20. Shift labels by two sectors if necessary (colours alone do not identify absolute numbers).
+- All 12 points are suggested but require separate human confirmation. Tap/drag the selected point or nudge by one original-image pixel. Use Previous point or Edit points to revisit corrections. Manual calibration always remains available.
+- Incomplete/weak ring matching falls back to manual; the existing resolution, visibility and held-out geometry checks are still required. Since proposals share a template, residuals by themselves are not evidence of detection accuracy.
+- Synthetic image tests exercise front-on, oblique, dim and cluttered scenes. One supplied screenshot of a board displayed on a phone produced a plausible 12-point proposal. No live physical dartboard/iPhone result has been verified.

@@ -1,4 +1,4 @@
-# Bully — Darts scorer v0.1.0 (camera feasibility release)
+# Bully — Darts scorer v0.1.1 (assisted calibration release)
 
 Bully is a private-data-first, free, local steel-tip darts scorekeeper. This first development build preserves the approved green/white/red interface and replaces the simulated camera prototype with a real, experimental browser Camera Lab. **No live iPhone, camera accuracy, thermal, or offline-install claim has been verified yet.**
 
@@ -15,7 +15,8 @@ Bully is a private-data-first, free, local steel-tip darts scorekeeper. This fir
 - Manual 301/501/701, solo/two-player, double-out, confirmed visits, bust/checkout, legs, undo/correction.
 - Saved player profiles, match history, comparison and per-player trend graphs, average, highest score, highest checkout, 180s, 100+ visits, legs won; local backup/import.
 - Actual rear camera request, real stream resolution, explicit start/stop, foreground-only lifecycle.
-- Frozen-image calibration: eight fit points, four **independent** check points, magnifier/nudge, projective overlay, fit residual and projected diameter gates; verify saved setups with four fresh checks.
+- Assisted calibration: local red/green ring recognition proposes twelve named points; verify the 20 marker, rotate labels if necessary, then individually confirm or drag/nudge each point. Manual fallback remains available. Failed geometry can be edited without recapturing.
+- Frozen-image calibration: eight fit points, four held-out check points (must be inspected against real wires, because auto-proposals are correlated), magnifier/nudge, projective overlay, fit residual and projected diameter gates; verify saved setups with four fresh checks.
 - Frame differencing and stable-change gate; tentative endpoint markers only. Review, manually identify tip or score, add as a draft. No direct commit by the camera.
 - Board-clear gate after visit confirmation; experimental stationary outer-ring patch comparison; invalidation when stream resolution changes.
 - Opt-in cropped JPEG sample capture (before/after and human labels, calibration, proposed score, negatives, misses), local IndexedDB export/delete; replay matching exported samples locally with candidate coverage and raw token comparison.
@@ -30,7 +31,7 @@ Bully is a private-data-first, free, local steel-tip darts scorekeeper. This fir
 5. In Safari, choose Add to Home Screen for the installable web experience; test Safari first, then Home Screen mode. First load requires network; verify offline after cache installation. Camera permissions are browser/device-dependent.
 6. See `docs/IPHONE12-TEST.md` for the physical test.
 
-No repository has been supplied/authorised yet; no deployment has been performed. The folder is ready to commit once the destination is confirmed.
+The first release was deployed by the user to CNevin11/Bully. This updated release is not uploaded automatically. Upload the update to the folder that contains the live index.html; do not nest it in another version folder.
 
 ## Data and privacy
 
@@ -43,7 +44,7 @@ npm run check
 npm test
 ```
 
-No external dependencies. Unit tests cover calibrated board geometry, X01/checkout, synthetic change-gating/endpoint behavior; a mocked DOM/camera-boundary smoke test checks original game/profile/stat behavior and a camera proposal's separate draft/commit lifecycle. Tests do not claim live camera accuracy or rendered phone UI correctness.
+No external dependencies. Unit tests cover calibrated board geometry, X01/checkout, synthetic change-gating/endpoint behavior; a mocked DOM/camera-boundary smoke test checks original game/profile/stat behavior and a camera proposal's separate draft/commit lifecycle. Tests also cover synthetic front-on, rotated/oblique and dim/cluttered board proposal generation. A screenshot of a board shown on a phone also produced all twelve proposals in an ad-hoc development check. Tests do not claim live camera accuracy or rendered phone UI correctness.
 
 ## Source overview
 
@@ -51,6 +52,7 @@ No external dependencies. Unit tests cover calibrated board geometry, X01/checko
 - `src/app.js`: game presentation and event/profile/archive/stat handling.
 - `src/domain.js`: pure X01 scoring and checkout.
 - `src/geometry.js`: nominal board model, named landmarks, normalized projective fitting, independent check/error gates, tip to score.
+- `src/auto-calibration.js`: colour segmentation, ellipse hypotheses, projective two-ring template and proposed landmarks.
 - `src/camera.js`: live browser camera and calibration UI, stability/clear gates, candidate human review and sample capture.
 - `src/vision.js`: experimental, deterministic grayscale difference and endpoint candidate functions.
 - `src/dataset.js`, `replay.html`, `src/replay.js`: private local storage, export and replay.
