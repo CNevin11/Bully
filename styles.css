@@ -53,3 +53,5 @@
 .cam-data{border-top:1px solid var(--line);padding-top:13px;margin-top:12px}
 .cam-data summary{font-size:13px;font-weight:800;color:var(--forest);cursor:pointer;padding:5px 0}
 @media(max-width:700px){.cam-metrics strong{font-size:14px}.cam-mark-grid{grid-template-columns:110px 1fr}.cam-help{font-size:11px}.cam-meta{font-size:10px}.cam-actions .btn{font-size:12px}}
+
+.cam-live.preview{background:#543811df;color:#fff4c9}.cam-live.scoring{background:#053d2bdd;color:#c5ffe1}

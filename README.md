@@ -1,4 +1,4 @@
-# Bully — Darts scorer v0.1.2 (provisional automatic scoring test release)
+# Bully — Darts scorer v0.1.3 (camera startup verification release)
 
 Bully is a private-data-first, free, local steel-tip darts scorekeeper. This first development build preserves the approved green/white/red interface and replaces the simulated camera prototype with a real, experimental browser Camera Lab. **No live iPhone, camera accuracy, thermal, or offline-install claim has been verified yet.**
 
@@ -14,7 +14,7 @@ Bully is a private-data-first, free, local steel-tip darts scorekeeper. This fir
 
 - Manual 301/501/701, solo/two-player, double-out, confirmed visits, bust/checkout, legs, undo/correction.
 - Saved player profiles, match history, comparison and per-player trend graphs, average, highest score, highest checkout, 180s, 100+ visits, legs won; local backup/import.
-- Actual rear camera request, real stream resolution, explicit start/stop, foreground-only lifecycle.
+- Actual rear camera request, real stream resolution, explicit start/stop, foreground-only lifecycle. Startup reveals the live feed, waits for four fresh stable frames, matches distributed wire patches despite exposure changes, corrects a small consistent translation and captures a new empty-board baseline. If matching fails, the confirmed calibration is retained and the fresh overlay requires explicit verification before retrying. Preview-only status is separate from active scoring.
 - Assisted calibration: local red/green ring recognition proposes twelve named points; verify the 20 marker, rotate labels if necessary, then individually confirm or drag/nudge each point. Manual fallback remains available. Failed geometry can be edited without recapturing.
 - Frozen-image calibration: eight fit points, four held-out check points (must be inspected against real wires, because auto-proposals are correlated), magnifier/nudge, projective overlay, fit residual and projected diameter gates; verify saved setups with four fresh checks.
 - Local change-component detection with two-frame persistence. Experimental auto-fill of provisional dart scores (default); less confident or multiple changes require individual review. The confirmed score remains unchanged until the human reviews and confirms the visit.
@@ -44,7 +44,7 @@ npm run check
 npm test
 ```
 
-No external dependencies. Unit tests cover calibrated board geometry, X01/checkout, synthetic change-gating/endpoint behavior; a mocked DOM/camera-boundary smoke test checks original game/profile/stat behavior and a camera proposal's separate draft/commit lifecycle. Tests also cover synthetic front-on, rotated/oblique and dim/cluttered board proposal generation. A screenshot of a board shown on a phone also produced all twelve proposals in an ad-hoc development check. A three-dart synthetic frame simulation uses the actual camera processing and real scoring callbacks in a mocked DOM, verifying automatic drafts, no duplicate counts, editing, 501 unchanged until confirmation, confirmed sample labels, clear-board gating and manual review. Tests do not claim live camera accuracy or rendered phone UI correctness.
+No external dependencies. Unit tests cover calibrated board geometry, X01/checkout, synthetic change-gating/endpoint behavior; a mocked DOM/camera-boundary smoke test checks original game/profile/stat behavior and a camera proposal's separate draft/commit lifecycle. Tests also cover synthetic front-on, rotated/oblique and dim/cluttered board proposal generation. A screenshot of a board shown on a phone also produced all twelve proposals in an ad-hoc development check. Startup simulations exercise exposure and contrast shifts, bounded translation, large movement, blank views, prematurely landed darts, stable frame timing and stale-frame cancellation. A three-dart synthetic frame simulation uses the actual camera processing and real scoring callbacks in a mocked DOM, verifying automatic drafts, no duplicate counts, editing, 501 unchanged until confirmation, confirmed sample labels, clear-board gating and manual review. Tests do not claim live camera accuracy or rendered phone UI correctness.
 
 ## Source overview
 
