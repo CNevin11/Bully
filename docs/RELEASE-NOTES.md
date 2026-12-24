@@ -34,3 +34,12 @@ Not verified: actual rendered browser UI, iPhone Safari/home screen/permission, 
 - All 12 points are suggested but require separate human confirmation. Tap/drag the selected point or nudge by one original-image pixel. Use Previous point or Edit points to revisit corrections. Manual calibration always remains available.
 - Incomplete/weak ring matching falls back to manual; the existing resolution, visibility and held-out geometry checks are still required. Since proposals share a template, residuals by themselves are not evidence of detection accuracy.
 - Synthetic image tests exercise front-on, oblique, dim and cluttered scenes. One supplied screenshot of a board displayed on a phone produced a plausible 12-point proposal. No live physical dartboard/iPhone result has been verified.
+
+# v0.1.2 — Automatic provisional draft test
+- The previous version deliberately stopped on each detected change for individual review. Synthetic simulation reproduced this and showed thin darts could be rejected by its global change threshold.
+- New local component detection supports smaller, lower-contrast coherent changes. It requires a repeated change and checks the frozen frame before accepting a suggested dart. Multiple substantial changes, obstructions and ambiguous compact changes are withheld/reviewed.
+- **Start watching** now defaults to auto-fill provisional scores. Wait until each draft appears before the next throw. Suggestions are estimates (not verified contact points). A clear review prompt appears after three proposals or a possible checkout/bust; tap any slot and correct it with the existing scorer.
+- Main remaining score is the confirmed value for manual and camera entry. The small note previews the new value. Confirmation is the only action which records the visit and deducts points. The board-clear gate also checks for local changes rather than relying only on a global fraction.
+- Optional labelled capture works in auto-fill mode: only store a sample after final visit confirmation using the reviewed score, preserving corrections. For contact-point training labels, turn auto-fill off. Images never leave the device unless exported.
+- Manual review and miss/bounce-out entry remain available.
+- Synthetic calibrated frame simulation with real scoring callbacks: S20 → S6 → S3 automatically; 501 remains unchanged; edit S6 to T6; confirm 41 → 460; no duplicate counting, cleared board restores watching. This tests orchestration and simple vision fixtures, not physical dart detection or tip accuracy.

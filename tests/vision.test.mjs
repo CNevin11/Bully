@@ -6,3 +6,20 @@ test('synthetic stable elongated component yields two endpoints; not a verified 
 test('large occlusion is withheld',()=>{const a=new Uint8Array(10000).fill(120),b=a.slice();for(let i=0;i<3000;i++)b[i]=0;assert.equal(findChange(a,b,100,100).kind,'blocked')});
 test('frame dimensions must match',()=>assert.throws(()=>diff(new Uint8Array(5),new Uint8Array(6))));
 test('gray conversion and fixed-reference patch compare',()=>{const g=rgbaToGray(new Uint8Array([255,255,255,255,0,0,0,255]));assert.deepEqual([...g],[255,0]);const a=new Uint8Array(400).fill(100);const p=signature(a,20,20,[[10,10]]);assert.equal(patchDifference(p,p),0);const b=a.slice();for(let i=7;i<14;i++)for(let j=7;j<14;j++)b[i*20+j]=(i+j)%2?20:230;assert.ok(patchDifference(p,signature(b,20,20,[[10,10]]))>16)});
+
+test('thin and low-contrast synthetic darts below the old global threshold are detected locally',()=>{
+ const w=520,h=520,a=new Uint8Array(w*h).fill(120),b=a.slice();
+ for(let x=200;x<225;x++)for(let y=220;y<222;y++)b[y*w+x]=100;
+ assert.equal(diff(a,b).fraction,0);const c=findChange(a,b,w,h);
+ assert.equal(c.kind,'candidate');assert.ok(c.fraction<.00035);assert.equal(c.componentPixels,50);
+});
+test('isolated sensor speckles are not a coherent dart',()=>{
+ const w=520,h=520,a=new Uint8Array(w*h).fill(120),b=a.slice();
+ for(let x=12;x<510;x+=23)for(let y=12;y<510;y+=23)b[y*w+x]=80;
+ assert.equal(findChange(a,b,w,h).kind,'none');
+});
+test('two distinct strong changes are flagged for individual review instead of silent auto-drafting',()=>{
+ const w=520,h=520,a=new Uint8Array(w*h).fill(120),b=a.slice();
+ for(const [x0,y0] of [[140,145],[280,250]])for(let x=x0;x<x0+36;x++)for(let y=y0;y<y0+2;y++)b[y*w+x]=60;
+ const c=findChange(a,b,w,h);assert.equal(c.kind,'candidate');assert.equal(c.multiple,true);
+});

@@ -87,3 +87,52 @@ console.log('PASS: simulated browser reload retains player list, current match a
 `,c2);
 
 });
+
+// Real app scoreboard callbacks and real CameraLab processing against controlled
+// synthetic frames (no physical camera, no browser rendering).
+test('three sequential camera proposals fill drafts, then user correction and confirmation deduct once',async()=>{
+ const assert=(await import('node:assert/strict')).default;
+ const {CameraLab:RealCameraLab}=await import('../src/camera.js');
+ const {LANDMARKS,calibrate,project,polar,scorePixel}=await import('../src/geometry.js');
+ backing.clear();const c=env();vm.runInContext(code,c);
+ vm.runInContext("startMatch(501,3,[addProfile('Simulation')]);render()",c);
+ const profile=calibrate(LANDMARKS.map(l=>[520+l.point[0]*2.8,520-l.point[1]*2.8]),1040,1040);assert.ok(profile.valid);
+ const bounds=profile.bounds,w=520,h=520,empty=new Uint8Array(w*h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const s=scorePixel(profile,[bounds.x+x*bounds.w/w,bounds.y+y*bounds.h/h]);
+  empty[y*w+x]=s.token==='M'?40:s.token==='50'?75:s.token==='25'?110:s.token?.startsWith('T')||s.token?.startsWith('D')?90:([20,18,13,10,2,3,7,8,14,12].includes(Number(s.token?.slice(1)))?48:185);
+ }
+ let gray=empty.slice(),reviewPrompts=0,notifications=[],savedLabels=[];
+ const lab=Object.create(RealCameraLab.prototype);
+ const el=Object.fromEntries(['camFps','camChange','camMessage','camDetector','camDraftCount','camReviewVisit','camLastDraft','camResume','camAutoDraft','camRecord','camToken','camCandidateTag','camCandidate','camReviewText','camAccept'].map(id=>[id,{}]));
+ el.camAutoDraft.checked=true;el.camRecord.checked=true;
+ Object.assign(lab,{mode:'watch',stream:{},timer:1,profile,empty,baseline:empty,baselineCrop:{},previous:empty,stable:0,driftFrames:0,lastVideoTime:-1,lastCandidate:null,video:{readyState:4,videoWidth:1040,videoHeight:1040,currentTime:0},el,overlay:{},frameData(full){return{gray:(full?.gray||gray).slice(),w,h}},capture(){return{width:1040,height:1040,gray:gray.slice()}},crop(full){return{gray:full.gray.slice()}},setMode(mode,msg){this.mode=mode;this.el.camMessage.textContent=msg},redraw(){},onDart:vm.runInContext('receiveCameraDart',c),canAccept:vm.runInContext('canAcceptCamera',c),getVisitCount:()=>vm.runInContext('state.pending.length',c),notify(msg){notifications.push(msg)},onStatus(){},reviewVisit(){reviewPrompts++},async saveAutoLabel(s,t){savedLabels.push({proposed:s.proposedToken,verified:t})},pause(m){throw Error(m)}});
+ lab.referenceSignature=lab.getSignature({gray:empty,w,h});
+ c.liveLab=lab;vm.runInContext('cameraLab=liveLab;render()',c);
+ function ticks(n=6){for(let i=0;i<n;i++){lab.video.currentTime+=.2;lab.tick()}}
+ function dart(r1,r2,angle,thickness,contrast){
+  const conv=r=>{const p=project(profile.inverse,polar(r,angle));return [(p[0]-bounds.x)*w/bounds.w,(p[1]-bounds.y)*h/bounds.h]};
+  const a=conv(r1),b=conv(r2),n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])*2);
+  for(let i=0;i<=n;i++){const x=Math.round(a[0]+(b[0]-a[0])*i/n),y=Math.round(a[1]+(b[1]-a[1])*i/n);for(let dx=0;dx<thickness;dx++)for(let dy=0;dy<thickness;dy++){const j=(y+dy)*w+x+dx;gray[j]=empty[j]<115?Math.min(255,empty[j]+contrast):Math.max(0,empty[j]-contrast)}}
+ }
+ const state=()=>JSON.parse(vm.runInContext('JSON.stringify(state)',c));
+ const confirmedDisplay=()=>vm.runInContext("$('bigScore').textContent",c);
+ // No change, then a strong throw, a thin low-contrast throw and a third throw.
+ ticks();assert.equal(state().pending.length,0);
+ dart(42,83,0,2,65);ticks();assert.equal(state().pending.length,1);assert.equal(confirmedDisplay(),501);assert.equal(state().history.length,0);
+ const first=state().pending[0].token;assert.equal(first,'S20');
+ ticks(12);assert.equal(state().pending.length,1,'stationary dart must not be counted twice');
+ dart(43,62,90,2,20);ticks();assert.equal(state().pending.length,2);assert.equal(confirmedDisplay(),501);
+ const second=state().pending[1].token;assert.equal(second,'S6');
+ dart(49,86,180,3,70);ticks();assert.equal(state().pending.length,3);assert.equal(confirmedDisplay(),501);
+ const third=state().pending[2].token;assert.equal(third,'S3');assert.equal(reviewPrompts,1);assert.equal(state().history.length,0);assert.equal(savedLabels.length,0);
+ // Simulate a user correcting the second draft before committing the visit.
+ vm.runInContext("state.selected=1;add('T6')",c);
+ assert.equal(state().pending[1].token,'T6');assert.equal(confirmedDisplay(),501);
+ vm.runInContext('confirm()',c);assert.equal(confirmedDisplay(),460);assert.equal(state().history.length,1);assert.equal(state().history[0].points,41);assert.equal(lab.mode,'clear');await new Promise(r=>setImmediate(r));assert.deepEqual(savedLabels,[{proposed:'S20',verified:'S20'},{proposed:'S6',verified:'T6'},{proposed:'S3',verified:'S3'}]);
+ ticks();assert.equal(el.camResume.disabled,true,'thin landed darts must prevent clear-board gate');
+ gray=empty.slice();ticks();assert.equal(el.camResume.disabled,false);lab.resume();assert.equal(lab.mode,'watch');ticks();assert.equal(state().pending.length,0);
+ console.log('SIMULATION: 501 stays 501 during S20, S6, S3 proposals; correct S6 to T6; confirm 41 → 460. No duplicate counts, then clear and resume.');
+ // Low certainty/per-dart review is still available; no score until user accepts.
+ el.camAutoDraft.checked=false;el.camRecord.checked=false;dart(42,83,0,2,65);ticks();assert.equal(lab.mode,'review');assert.equal(state().pending.length,0);await lab.accept();assert.equal(state().pending.length,1);assert.equal(confirmedDisplay(),460);
+});

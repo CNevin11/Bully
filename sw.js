@@ -1,5 +1,5 @@
 // Versioned static app-shell cache. Does not capture or cache camera data.
-const CACHE='bully-shell-0.1.1';
+const CACHE='bully-shell-0.1.2';
 const ASSETS=['./','./index.html','./styles.css','./manifest.webmanifest','./assets/bully-logo.png','./assets/bully-icon-192.png','./assets/bully-icon-512.png','./src/app.js','./src/domain.js','./src/camera.js','./src/auto-calibration.js','./src/geometry.js','./src/vision.js','./src/dataset.js','./replay.html','./src/replay.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('bully-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

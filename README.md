@@ -1,4 +1,4 @@
-# Bully — Darts scorer v0.1.1 (assisted calibration release)
+# Bully — Darts scorer v0.1.2 (provisional automatic scoring test release)
 
 Bully is a private-data-first, free, local steel-tip darts scorekeeper. This first development build preserves the approved green/white/red interface and replaces the simulated camera prototype with a real, experimental browser Camera Lab. **No live iPhone, camera accuracy, thermal, or offline-install claim has been verified yet.**
 
@@ -17,7 +17,7 @@ Bully is a private-data-first, free, local steel-tip darts scorekeeper. This fir
 - Actual rear camera request, real stream resolution, explicit start/stop, foreground-only lifecycle.
 - Assisted calibration: local red/green ring recognition proposes twelve named points; verify the 20 marker, rotate labels if necessary, then individually confirm or drag/nudge each point. Manual fallback remains available. Failed geometry can be edited without recapturing.
 - Frozen-image calibration: eight fit points, four held-out check points (must be inspected against real wires, because auto-proposals are correlated), magnifier/nudge, projective overlay, fit residual and projected diameter gates; verify saved setups with four fresh checks.
-- Frame differencing and stable-change gate; tentative endpoint markers only. Review, manually identify tip or score, add as a draft. No direct commit by the camera.
+- Local change-component detection with two-frame persistence. Experimental auto-fill of provisional dart scores (default); less confident or multiple changes require individual review. The confirmed score remains unchanged until the human reviews and confirms the visit.
 - Board-clear gate after visit confirmation; experimental stationary outer-ring patch comparison; invalidation when stream resolution changes.
 - Opt-in cropped JPEG sample capture (before/after and human labels, calibration, proposed score, negatives, misses), local IndexedDB export/delete; replay matching exported samples locally with candidate coverage and raw token comparison.
 - Offline-cache infrastructure and Home Screen manifest, not verified on physical iPhone.
@@ -44,7 +44,7 @@ npm run check
 npm test
 ```
 
-No external dependencies. Unit tests cover calibrated board geometry, X01/checkout, synthetic change-gating/endpoint behavior; a mocked DOM/camera-boundary smoke test checks original game/profile/stat behavior and a camera proposal's separate draft/commit lifecycle. Tests also cover synthetic front-on, rotated/oblique and dim/cluttered board proposal generation. A screenshot of a board shown on a phone also produced all twelve proposals in an ad-hoc development check. Tests do not claim live camera accuracy or rendered phone UI correctness.
+No external dependencies. Unit tests cover calibrated board geometry, X01/checkout, synthetic change-gating/endpoint behavior; a mocked DOM/camera-boundary smoke test checks original game/profile/stat behavior and a camera proposal's separate draft/commit lifecycle. Tests also cover synthetic front-on, rotated/oblique and dim/cluttered board proposal generation. A screenshot of a board shown on a phone also produced all twelve proposals in an ad-hoc development check. A three-dart synthetic frame simulation uses the actual camera processing and real scoring callbacks in a mocked DOM, verifying automatic drafts, no duplicate counts, editing, 501 unchanged until confirmation, confirmed sample labels, clear-board gating and manual review. Tests do not claim live camera accuracy or rendered phone UI correctness.
 
 ## Source overview
 
@@ -62,6 +62,6 @@ No external dependencies. Unit tests cover calibrated board geometry, X01/checko
 
 ## Current limitations / next decision gate
 
-This is a **camera feasibility build**, not a production-quality unattended detector. The fixed-camera baseline cannot guarantee identification of a physical tip, occluded darts, misses, motion or shadows. Deliberately human-review each change at first. Do not take a guessed endpoint as a verified label; tap the contact point when visible, or label its score only. A miss/bounce-out must be manually recorded. The drift check is a heuristic and may pause on benign changes or miss some movement. Calibration uses a configurable-code nominal standard board, not a measured model-specific spider, and may need correction for a particular board. Resolution, stability and validation thresholds are acceptance targets, not measured claims.
+This is a **camera feasibility build**, not a production-quality unattended detector. The fixed-camera baseline cannot guarantee identification of a physical tip, occluded darts, misses, motion or shadows. Auto-fill is an experimental testing convenience: wait for a draft after each dart and review every visit; disable auto-fill for per-dart review. Do not take a guessed endpoint as a verified label; tap the contact point when visible, or label its score only. A miss/bounce-out must be manually recorded. The drift check is a heuristic and may pause on benign changes or miss some movement. Calibration uses a configurable-code nominal standard board, not a measured model-specific spider, and may need correction for a particular board. Resolution, stability and validation thresholds are acceptance targets, not measured claims.
 
-The first camera milestone is an actual iPhone 12 **HTTPS** smoke test, followed by stable captured and independently labelled examples. Benchmark the baseline with replay before selecting/training an ML model. Only after sufficient physical labels and the agreed acceptance gates should camera proposals auto-populate draft darts without per-dart approval. Never auto-commit a visit.
+The first camera milestone is an actual iPhone 12 **HTTPS** smoke test, followed by stable captured and independently labelled examples. Benchmark the baseline with replay before selecting/training an ML model. Automatic provisional drafts are now available for supervised testing, not validated unattended scoring. Benchmark physical detection coverage and accuracy before relying on it. Never auto-commit a visit.
