@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {score,isDouble,validTokens,calculate,route} from '../src/domain.js';
+test('180 counts 3 trebles and 170 checkout is a bull finish',()=>{assert.deepEqual(calculate(501,['T20','T20','T20']),{rem:321,total:180,result:'normal',terminal:-1});assert.deepEqual(calculate(170,['T20','T20','50']),{rem:0,total:170,result:'win',terminal:2})});
+test('double-out busts and terminal behavior',()=>{for(const darts of [['S20','S19'],['S20','S20'],['T20']])assert.equal(calculate(40,darts).result,'bust');assert.equal(calculate(40,['D20','T20']).terminal,0);assert.equal(calculate(50,['50']).result,'win');assert.equal(calculate(40,['M','D20']).terminal,1)});
+test('all legal results have correct sum, finish on double and respect available darts',()=>{for(let n=1;n<=3;n++)for(let remaining=2;remaining<=180;remaining++){const path=route(remaining,n);if(path){assert.ok(path.length<=n);assert.equal(path.reduce((sum,t)=>sum+score(t),0),remaining);assert.ok(isDouble(path.at(-1)));assert.equal(calculate(remaining,path).result,'win')}}assert.equal(route(169,3),null);assert.equal(route(60,1),null);assert.deepEqual(route(170,3),['T20','T20','50'])});
+test('token representation preserves equal-valued distinct segments',()=>{assert.equal(validTokens.length,63);assert.equal(score('D6'),score('S12'));assert.equal(isDouble('D6'),true);assert.equal(isDouble('S12'),false)});

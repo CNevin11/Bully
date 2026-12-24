@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {BOARD,SECTORS,LANDMARKS,polar,project,inv3,fitHomography,calibrate,scorePoint,scorePixel} from '../src/geometry.js';
+const mapping=[2.8,.10,960,.03,-2.3,540,.00016,.00008,1];
+const pts=LANDMARKS.map(l=>project(mapping,l.point));
+test('projective fit recovers independent validation points',()=>{const p=calibrate(pts,1920,1080);assert.equal(p.valid,true,p.errors.join('; '));assert.ok(p.median<1e-6);assert.ok(p.max<1e-6);assert.ok(p.minor>=600);for(const l of LANDMARKS){const actual=project(p.H,project(mapping,l.point));assert.ok(Math.hypot(actual[0]-l.point[0],actual[1]-l.point[1])<1e-5)}});
+test('calibration rejects corrupt independent point, not hiding error in the fit',()=>{const bad=pts.map(p=>[...p]);bad[8][0]+=28;const p=calibrate(bad,1920,1080);assert.equal(p.valid,false);assert.ok(p.max>4)});
+test('small board fails resolution gate',()=>{const m=[1,0,960,0,-1,540,0,0,1];const p=calibrate(LANDMARKS.map(l=>project(m,l.point)),1920,1080);assert.equal(p.valid,false);assert.ok(p.minor<600)});
+test('incomplete and degenerate calibration fail',()=>{assert.throws(()=>calibrate(pts.slice(0,-1),1920,1080));assert.throws(()=>fitHomography(Array.from({length:4},()=>({image:[2,2],board:[0,0]}))))});
+test('classifies all wedge interiors and bulls in calibrated board coordinates',()=>{SECTORS.forEach((n,i)=>{const a=i*18;assert.equal(scorePoint(polar(60,a)).token,'S'+n);assert.equal(scorePoint(polar(103,a)).token,'T'+n);assert.equal(scorePoint(polar(166,a)).token,'D'+n)});assert.equal(scorePoint([0,0]).token,'50');assert.equal(scorePoint([10,0]).token,'25');assert.equal(scorePoint([180,0]).token,'M');assert.equal(scorePoint([NaN,0]).token,null)});
+test('near wire flag, including angular boundaries',()=>{assert.equal(scorePoint(polar(BOARD.trebleOuter-.2,0)).uncertain,true);assert.equal(scorePoint(polar(70,9)).uncertain,true);assert.equal(scorePoint(polar(60,0)).uncertain,false)});
+test('perspective points classify dart and invert',()=>{const p=calibrate(pts,1920,1080),point=project(mapping,polar(103,0));assert.equal(scorePixel(p,point).token,'T20');const q=project(inv3(mapping),project(mapping,[10,20]));assert.ok(Math.hypot(q[0]-10,q[1]-20)<1e-8)});

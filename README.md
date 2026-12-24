@@ -1,0 +1,65 @@
+# Bully — Darts scorer v0.1.0 (camera feasibility release)
+
+Bully is a private-data-first, free, local steel-tip darts scorekeeper. This first development build preserves the approved green/white/red interface and replaces the simulated camera prototype with a real, experimental browser Camera Lab. **No live iPhone, camera accuracy, thermal, or offline-install claim has been verified yet.**
+
+## Quick start
+
+- The manual scorer runs from an HTTP server or an HTTPS static host; opening a local HTML file directly is not supported by the modular app.
+- From this directory, run `python3 -m http.server 8080` (or `npm run serve`).
+- Open http://localhost:8080 in a desktop browser. Localhost on the **same device** is a secure-context exception. An iPhone browsing your Mac's ordinary HTTP LAN address cannot be relied on to obtain camera permission.
+- For the phone test, deploy the folder contents to an HTTPS GitHub Pages site (instructions below).
+- No package installation, paid API, database server or Xcode is required.
+
+## Features
+
+- Manual 301/501/701, solo/two-player, double-out, confirmed visits, bust/checkout, legs, undo/correction.
+- Saved player profiles, match history, comparison and per-player trend graphs, average, highest score, highest checkout, 180s, 100+ visits, legs won; local backup/import.
+- Actual rear camera request, real stream resolution, explicit start/stop, foreground-only lifecycle.
+- Frozen-image calibration: eight fit points, four **independent** check points, magnifier/nudge, projective overlay, fit residual and projected diameter gates; verify saved setups with four fresh checks.
+- Frame differencing and stable-change gate; tentative endpoint markers only. Review, manually identify tip or score, add as a draft. No direct commit by the camera.
+- Board-clear gate after visit confirmation; experimental stationary outer-ring patch comparison; invalidation when stream resolution changes.
+- Opt-in cropped JPEG sample capture (before/after and human labels, calibration, proposed score, negatives, misses), local IndexedDB export/delete; replay matching exported samples locally with candidate coverage and raw token comparison.
+- Offline-cache infrastructure and Home Screen manifest, not verified on physical iPhone.
+
+## Deployment to GitHub Pages
+
+1. Create or identify the repository. Do not include private player backup or camera dataset files.
+2. Put **the contents of this folder** in the repository root (index.html should be at the Pages source root). Preserve `.nojekyll`, assets, src and manifest.
+3. Commit/push to the intended branch. In the repository Settings → Pages choose Deploy from a branch, then the intended branch and root folder. Ensure HTTPS is enabled. A suitable GitHub Pages repository may be public; this must not contain recordings or personal records.
+4. Open the actual Pages URL on the iPhone in Safari (not a download preview/chat iframe). It may take time for the site to become available. All URLs are relative to support project Pages paths.
+5. In Safari, choose Add to Home Screen for the installable web experience; test Safari first, then Home Screen mode. First load requires network; verify offline after cache installation. Camera permissions are browser/device-dependent.
+6. See `docs/IPHONE12-TEST.md` for the physical test.
+
+No repository has been supplied/authorised yet; no deployment has been performed. The folder is ready to commit once the destination is confirmed.
+
+## Data and privacy
+
+Player state/records use the original localStorage event format for this first compatibility build; Camera Lab images use separate IndexedDB with explicit opt-in. Both are origin/device-local and can be evicted; export backups. Production migration of game archives to IndexedDB remains a planned engineering task. No telemetry, payments, remote storage or camera upload. Record only the board from a safe mount, and share samples privately. Keep `bully-camera-samples-*.json` and player backups out of GitHub; the .gitignore is a guard, not a security boundary.
+
+## Tests
+
+```sh
+npm run check
+npm test
+```
+
+No external dependencies. Unit tests cover calibrated board geometry, X01/checkout, synthetic change-gating/endpoint behavior; a mocked DOM/camera-boundary smoke test checks original game/profile/stat behavior and a camera proposal's separate draft/commit lifecycle. Tests do not claim live camera accuracy or rendered phone UI correctness.
+
+## Source overview
+
+- `index.html`, `styles.css`, `assets/`: approved original Bully UI/logo.
+- `src/app.js`: game presentation and event/profile/archive/stat handling.
+- `src/domain.js`: pure X01 scoring and checkout.
+- `src/geometry.js`: nominal board model, named landmarks, normalized projective fitting, independent check/error gates, tip to score.
+- `src/camera.js`: live browser camera and calibration UI, stability/clear gates, candidate human review and sample capture.
+- `src/vision.js`: experimental, deterministic grayscale difference and endpoint candidate functions.
+- `src/dataset.js`, `replay.html`, `src/replay.js`: private local storage, export and replay.
+- `manifest.webmanifest`, `sw.js`: install/cache assets.
+- `tests/`: reproducible automated checks.
+- `docs/`: test protocol and specification/build prompt.
+
+## Current limitations / next decision gate
+
+This is a **camera feasibility build**, not a production-quality unattended detector. The fixed-camera baseline cannot guarantee identification of a physical tip, occluded darts, misses, motion or shadows. Deliberately human-review each change at first. Do not take a guessed endpoint as a verified label; tap the contact point when visible, or label its score only. A miss/bounce-out must be manually recorded. The drift check is a heuristic and may pause on benign changes or miss some movement. Calibration uses a configurable-code nominal standard board, not a measured model-specific spider, and may need correction for a particular board. Resolution, stability and validation thresholds are acceptance targets, not measured claims.
+
+The first camera milestone is an actual iPhone 12 **HTTPS** smoke test, followed by stable captured and independently labelled examples. Benchmark the baseline with replay before selecting/training an ML model. Only after sufficient physical labels and the agreed acceptance gates should camera proposals auto-populate draft darts without per-dart approval. Never auto-commit a visit.
