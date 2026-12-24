@@ -1,0 +1,11 @@
+{
+  "name": "bully-darts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check src/app.js && node --check src/domain.js && node --check src/geometry.js && node --check src/replay.js && node --check src/camera.js && node --check src/vision.js && node --check src/dataset.js && node --check sw.js",
+    "serve": "python3 -m http.server 8080"
+  }
+}
