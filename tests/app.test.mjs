@@ -1,10 +1,10 @@
 import fs from 'node:fs';import vm from 'node:vm';import test from 'node:test';import * as domain from '../src/domain.js';
 const ctx=new Proxy({}, {get(t,k){if(!t[k])t[k]=()=>{};return t[k]},set(t,k,v){t[k]=v;return true}});
 const backing=new Map();
-const elementFactory=()=>{const objs=new Map();return id=>{if(!objs.has(id))objs.set(id,{id,style:{},classList:{toggle(){}},dataset:{},innerHTML:'',textContent:'',hidden:false,disabled:false,value:'',clientWidth:360,addEventListener(){},getContext(){return ctx},width:800,height:800,querySelector(){return null},focus(){}});return objs.get(id)}};
+const elementFactory=()=>{const objs=new Map();return id=>{if(!objs.has(id))objs.set(id,{id,style:{},classList:{toggle(){}},dataset:{},innerHTML:'',textContent:'',hidden:false,disabled:false,value:'',clientWidth:360,events:{},addEventListener(name,fn){this.events[name]=fn},setAttribute(name,value){this[name]=value},getContext(){return ctx},width:800,height:800,querySelector(){return null},focus(){}});return objs.get(id)}};
 const code=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').replace(/^import .*?;$/gm,'');
 class CameraLab{constructor(){this.mode='idle'}onVisitConfirmed(){}onNewMatch(){}stop(){}open(){}start(){}}
-function env(){const element=elementFactory(), document={getElementById:element,querySelectorAll(){return []},addEventListener(){}};const localStorage={getItem:k=>backing.get(k)||null,setItem:(k,v)=>backing.set(k,v)};const context={...domain,CameraLab,document,window:{scrollTo(){},addEventListener(){}},localStorage,navigator:{},location:{protocol:'http:',hostname:'localhost'},setTimeout(){},clearTimeout(){},console,Math,Map,Array,JSON,Number,Object,String,Date};vm.createContext(context);return context}
+function env(){const element=elementFactory(), document={documentElement:{dataset:{}},getElementById:element,querySelectorAll(){return []},addEventListener(){}};const localStorage={getItem:k=>backing.get(k)||null,setItem:(k,v)=>backing.set(k,v)};const context={...domain,CameraLab,document,window:{scrollTo(){},addEventListener(){}},localStorage,navigator:{},location:{protocol:'http:',hostname:'localhost'},setTimeout(){},clearTimeout(){},console,Math,Map,Array,JSON,Number,Object,String,Date};vm.createContext(context);return context}
 test('existing manual scoring, profiles, analytics, archives and simulated reload',()=>{let c=env();vm.runInContext(code,c);
 vm.runInContext(`
 function test(ok,msg){if(!ok)throw Error(msg)}
@@ -72,7 +72,7 @@ confirm();test(db.sessions.at(-1).history.length===1,'reconfirm archive');
 statsPlayer=bro.id; comparePlayer=ciaran.id;setTab('stats');
 test($('statsPanel').innerHTML.includes('Brother')&&$('statsPanel').innerHTML.includes('Ciarán'),'comparison labels');
 test($('statsPanel').innerHTML.includes('<div class="k-label">180s</div><strong>1</strong>'),'180 KPI displays confirmed count');
-test($('chartRegion').innerHTML.includes('stroke="#c7283b"'),'comparison chart');
+test($('chartRegion').innerHTML.includes('stroke="var(--chart-secondary,#c7283b)"'),'comparison chart');
 statMetric='maxes';renderStats();test($('statsPanel').innerHTML.includes('Number of maximum visits'),'180 chart');
 historyFilter=bro.id;renderHistory();test($('fullHistory').innerHTML.includes('Brother vs. Ciarán'),'player history');
 test(!$('fullHistory').innerHTML.includes('Unfinished</span></summary><div class="match-visits"><div class="history-row"><div><div class="history-player">Ciarán</div>'),'filter');
@@ -206,4 +206,22 @@ test('checkout panel shows ranked complete routes and recalculates as darts arri
  check($('bigScore').textContent===141,'confirmed score unchanged before confirmation');
  state.selected=1;add('S19');check(!html().includes('Recommended:'),'no available darts after edit');
  `,c);
+});
+
+test('theme preference persists independently from player data and restores on reload',()=>{
+ backing.clear();const c=env();vm.runInContext(code,c);
+ vm.runInContext(`
+ if(document.documentElement.dataset.theme!=='light')throw Error('default theme');
+ startMatch(501,3,[addProfile('Ronan')]);add('T20');
+ const saved=localStorage.getItem(STORAGE_KEY);
+ $('themeToggle').events.click();
+ if(document.documentElement.dataset.theme!=='dark'||$('themeToggle')['aria-pressed']!=='true')throw Error('dark state');
+ if(localStorage.getItem(THEME_KEY)!=='dark'||localStorage.getItem(STORAGE_KEY)!==saved)throw Error('isolated preference');
+ `,c);
+ const d=env();vm.runInContext(code,d);
+ vm.runInContext(`
+ if(document.documentElement.dataset.theme!=='dark'||$('themeToggle')['aria-pressed']!=='true')throw Error('restore');
+ $('themeToggle').events.click();
+ if(document.documentElement.dataset.theme!=='light'||$('themeToggle')['aria-pressed']!=='false')throw Error('light state');
+ `,d);
 });

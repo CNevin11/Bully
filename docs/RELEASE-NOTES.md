@@ -87,3 +87,9 @@ Not verified: actual rendered browser UI, iPhone Safari/home screen/permission, 
 - Show up to three legal, distinct checkout routes ordered by practical target preferences; the first is labelled Recommended. 141 now recommends T20, T19, D12; alternatives include T20, T15, D18 and T19, T16, D18.
 - Recalculate for the provisional score and remaining darts after entry, correction, and undo. Direct doubles are not padded with unnecessary darts; 50 offers single-to-double routes when at least two darts remain, as well as the bull.
 - Suggestions are heuristic preferences, not player-specific probabilities. All generated routes are checked against double-out rules by exhaustive score/dart-count tests. Camera logic, player records and stats unchanged.
+
+# v0.1.10 — Dark mode and update notification
+- The moon/sun header switch instantly toggles the app theme, including score entry, checkout routes, camera controls, player statistics, charts, history, and dialogs. Dartboard graphics and camera image colours remain unchanged.
+- The appearance preference is stored separately from match data and restored on reload. Light is the default.
+- Service-worker updates fetch fresh app-shell assets; the app requests an update check on launch and focus. When a new worker replaces the current one, a reload notice appears rather than interrupting a match automatically.
+- Theme interaction, persistence and score-data isolation verified by automated tests. Native Safari rendering and the update lifecycle on the hosted site require a physical browser retest.

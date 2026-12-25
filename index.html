@@ -5,14 +5,16 @@
 <meta name="theme-color" content="#073c2b">
 <title>Bully — Darts scorer</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/bully-logo.png" sizes="any"><link rel="apple-touch-icon" href="./assets/bully-icon-192.png">
+<script>try{if(localStorage.getItem('bully-theme-v1')==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 <header class="header">
-  <div class="brand"><img class="brand-logo" src="./assets/bully-logo.png" alt="Bully angry bull logo"><div><div class="wordmark"><b>BULLY</b><span style="color:#ef5159">.</span></div><small>Darts scorer · <span class="app-version">v0.1.9</span></small></div></div>
+  <div class="brand"><img class="brand-logo" src="./assets/bully-logo.png" alt="Bully angry bull logo"><div><div class="wordmark"><b>BULLY</b><span style="color:#ef5159">.</span></div><small>Darts scorer · <span class="app-version">v0.1.10</span></small></div></div>
   <nav class="nav" aria-label="Main navigation"><button class="active" data-tab="play"><span class="ico" data-icon="target"></span> Play</button><button data-tab="history"><span class="ico" data-icon="history"></span> History</button><button data-tab="stats"><span class="ico" data-icon="chart"></span> Stats</button></nav>
-  <div class="header-right"><span class="prototype-tag">Camera beta</span><button class="gear" id="settingsBtn" title="Settings" aria-label="Settings"><span class="ico" data-icon="settings"></span></button></div>
+  <div class="header-right"><span class="prototype-tag">Camera beta</span><button class="gear theme-toggle" id="themeToggle" type="button" title="Dark mode" aria-label="Dark mode" aria-pressed="false"><svg class="theme-moon ico" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.9 8.9 0 0 1 9.5 3.5 9 9 0 1 0 20.5 14.5Z"/></svg><svg class="theme-sun ico" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button><button class="gear" id="settingsBtn" title="Settings" aria-label="Settings"><span class="ico" data-icon="settings"></span></button></div>
 </header>
+<div class="update-notice" id="updateNotice" hidden role="status"><span>A Bully update is ready.</span><button class="btn small green" id="applyUpdate">Reload app</button></div>
 <main class="wrap">
 <section id="playTab">
   <div class="topline"><div><h1>Match play</h1><p class="subtext" id="matchMeta">501 · Double out · Local match</p></div><div class="topline-actions"><button class="btn outline forfeit-btn" id="forfeitBtn" hidden>Forfeit match</button><button class="btn outline" id="newGameBtn"><span class="ico" data-icon="plus"></span> New game</button></div></div>

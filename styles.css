@@ -76,3 +76,46 @@
 .checkout-preferred{font-size:10px;font-weight:750;color:var(--green)}
 .checkout-option:not(.recommended) .route-pill{background:#f8faf8;border-color:#d9e5dc;color:#395f4d}
 .checkout-option:not(.recommended) .route-pill:last-child{background:#fff7f7;border-color:#ecd2d5;color:var(--red)}
+
+/* Appearance switch is a persistent, independent UI preference. */
+.theme-toggle .theme-sun{display:none}
+:root[data-theme="dark"] .theme-toggle .theme-moon{display:none}
+:root[data-theme="dark"] .theme-toggle .theme-sun{display:block}
+.theme-toggle[aria-pressed="true"]{background:#246d50}
+.update-notice{background:#e5f4e9;color:#15533c;display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 14px;font-size:12px;font-weight:700}
+@media(max-width:480px){.header .prototype-tag{display:none}}
+:root[data-theme="dark"]{
+ color-scheme:dark;--bg:#101b17;--ink:#e7f0e9;--muted:#a4b8ad;--line:#30463b;
+ --green:#68db9e;--red:#ff8592;--shadow:0 7px 28px #0002;
+ --surface:#192a22;--surface-raised:#21352a;--surface-active:#294737;--surface-soft:#15241d;
+ --positive:#a0edbd;--negative:#ff9ba7;--negative-bg:#41282e;
+ --chart-primary:#6bdca0;--chart-secondary:#ff8391;--chart-label:#adbbb1;--chart-grid:#35483d;--chart-point:#192a22;
+}
+:root[data-theme="dark"] :is(.panel,.modal,.progress-kpi,.match-card,.mobile-tabs,.mobile-tabs button){background:var(--surface);border-color:var(--line)}
+:root[data-theme="dark"] :is(.btn.outline,.undo,.close,.field input,.field select,.control select,.cam-source select,.cam-review select){background:var(--surface-raised);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] :is(.btn.light,.checkout-icon,.camera-box .camera-icon,.profile-avatar,.calibrate-result,.tag.green){background:#244c36;color:var(--positive)}
+:root[data-theme="dark"] :is(.btn.green,.confirm){background:#16794c;color:#fff}
+:root[data-theme="dark"] .btn.green:hover{background:#12663f}
+:root[data-theme="dark"] :is(.btn.red,.btn.danger){background:#a82f40;color:#fff}
+:root[data-theme="dark"] .btn.forfeit-btn{color:var(--negative)!important;border-color:#71434b!important}
+:root[data-theme="dark"] .confirm:disabled{background:#455d4e;color:#c5d3c8}
+:root[data-theme="dark"] .tag{background:#304338;color:#c0d2c4}
+:root[data-theme="dark"] .tag.red{background:var(--negative-bg);color:var(--negative)}
+:root[data-theme="dark"] :is(.route-pill,.checkout-option:not(.recommended) .route-pill){background:var(--surface-raised);color:var(--positive);border-color:#42634e}
+:root[data-theme="dark"] :is(.route-pill:last-child,.checkout-option:not(.recommended) .route-pill:last-child){background:var(--negative-bg);color:var(--negative);border-color:#71434b}
+:root[data-theme="dark"] :is(.slot,.key,.quickkeys button,.mult,.metric-buttons button,.nudge button){background:var(--surface-raised);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] :is(.slot.selected,.slot.filled){background:var(--surface-active);border-color:#53785e}
+:root[data-theme="dark"] .slot.selected{border-color:var(--green)}
+:root[data-theme="dark"] :is(.slot .value,.visit-sum strong,.progress-kpi strong,.stat strong,.chart-empty strong,.cam-metrics strong,.cam-mark-grid h3,.cam-review h3,.cam-verify-title,.cam-data summary,.cam-source>label,.cam-review label,.heat-top span){color:var(--ink)}
+:root[data-theme="dark"] .slot .value.empty{color:#839b8b}
+:root[data-theme="dark"] :is(.mode-switch,.period-buttons){background:var(--surface-soft);border-color:var(--line)}
+:root[data-theme="dark"] :is(.mode-switch button.active,.period-buttons button.active,.mult.active,.metric-buttons button.active){background:#285c42;color:#eaffef;border-color:#477c56}
+:root[data-theme="dark"] :is(.quickkeys button:hover,.key:hover){background:var(--surface-active)}
+:root[data-theme="dark"] .quickkeys .bull{background:var(--negative-bg);color:var(--negative);border-color:#71434b}
+:root[data-theme="dark"] .quickkeys .zero{background:var(--surface-soft);color:var(--muted)}
+:root[data-theme="dark"] :is(.history-row,.match-visits,.daily-table th,.daily-table td){border-color:var(--line)}
+:root[data-theme="dark"] :is(.modal .note,.profile-section,.cam-help,.cam-review,.cam-metrics>div,.stat,.forfeit-result,.heat-top span,.sample-banner){background:var(--surface-raised);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] :is(.control label,.field label,.period-buttons button:not(.active),.cam-meta,.cam-check,.checklist label,.calibrate-result p,.progress-kpi small,.trend-key,.chart-legend,.route-text,.footer,.mobile-tabs button:not(.active)){color:var(--muted)}
+:root[data-theme="dark"] .trend-key i{border-color:var(--muted)}
+:root[data-theme="dark"] .mobile-tabs button.active{color:var(--green)}
+:root[data-theme="dark"] .update-notice{background:#1e422e;color:var(--positive)}
