@@ -2,10 +2,12 @@ import {LANDMARKS,BOARD,calibrate,project,polar,scorePixel,SECTORS} from './geom
 import {proposeCalibration,pointsFromProposal,proposalTop} from './auto-calibration.js';
 import {rgbaToGray,diff,findChange,findDartChange,sameChange,estimateImpact,consensusImpact,signature,patchDifference,rejectedReference,rememberRejected,forgetAcceptedChange} from './vision.js';
 import {DartAI,TipTracker,modelCrop,projectDetection} from './ai-vision.js';
+import {chooseHybridImpact,hybridBoardClear} from './hybrid-vision.js';
+import {createScoreVoice} from './score-voice.js';
 import {registerView,alignedReference,LiveRegistration} from './view-registration.js';
 import {countSamples,saveSample,exportDataset,deleteSamples} from './dataset.js';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const CAMERA_VERSION='0.1.14';
+const CAMERA_VERSION='0.1.15';
 const PROFILE_KEY='bully-camera-calibration-v1';
 const label=t=>t==='M'?'Miss (0)':t==='50'?'Bull (50)':t==='25'?'Outer bull (25)':t;
 const tokens=['M','25','50',...SECTORS.flatMap(n=>['S'+n,'D'+n,'T'+n])];
@@ -24,7 +26,7 @@ export class CameraLab{
  <div class="cam-help" id="camMessage">Connect the camera using HTTPS. Keep the phone stable and out of the throwing and ricochet path. Stop throwing before adjusting or touching the mount.</div>
  <div class="cam-source"><label for="camSource">Camera source</label><select id="camSource"><option value="">Automatic (prefer rear camera)</option></select><div class="cam-source-actions"><button type="button" class="btn outline" id="camRefresh">Refresh cameras</button><button type="button" class="btn green" id="camSwitch" hidden>Switch camera</button></div><p class="cam-source-hint" id="camSourceHint" aria-live="polite">Camera names may appear after allowing camera access. For an iPhone connected to a Mac, enable Continuity Camera.</p></div>
  <div class="cam-stage" id="camStage" hidden><video id="camVideo" muted playsinline autoplay></video><canvas id="camReference" hidden aria-label="Approved empty-board reference"></canvas><canvas id="camOverlay" tabindex="0" hidden aria-label="Calibration and dart tip image. Tap a landmark."></canvas><span class="cam-live" id="camLive" hidden>PREVIEW ONLY</span></div>
- <label class="cam-engine"><span>Detection engine</span><select id="camEngine"><option value="ai">AI dart-tip detection (recommended)</option><option value="classic">Stabilised visual detection (fallback)</option></select></label><div class="cam-meta" id="camMeta">v${CAMERA_VERSION} · No stream</div>
+ <label class="cam-engine"><span>Detection engine</span><select id="camEngine"><option value="hybrid">Hybrid AI + visual detection (recommended)</option><option value="ai">AI only (diagnostics)</option><option value="classic">Stabilised visual detection (fallback)</option></select></label><label class="cam-check"><input id="camSpeak" type="checkbox" checked> Speak each provisional dart score</label><button type="button" class="btn outline full" id="camVoiceTest">Test voice</button><div class="cam-meta" id="camVoiceStatus" role="status">Tap Test voice before throwing.</div><div class="cam-meta" id="camMeta">v${CAMERA_VERSION} · No stream</div>
  <div class="cam-actions"><button class="btn green" id="camStart">Start camera</button><button class="btn outline" id="camStop" hidden>Stop camera</button></div>
  <div id="camSetup" hidden><label class="cam-check"><input id="camSafe" type="checkbox"> The mount is stable, safely outside the throwing path, and the board is empty.</label><div class="cam-actions"><button class="btn green" id="camCalibrate">Auto-calibrate board</button><button class="btn outline" id="camManualCalibrate">Manual calibration</button><button class="btn outline" id="camReuse" hidden>Verify saved setup</button><button class="btn green" id="camRecoverView" hidden>Verify live overlay</button></div></div>
  <div id="camMark" hidden><div class="cam-mark-grid"><canvas id="camGuide" width="190" height="190" aria-label="Where to tap on the board"></canvas><div><span class="tag green" id="camStep"></span><h3 id="camLandmark"></h3><p id="camPointHint">Tap the precise point in the frozen camera image. Fine-tune using the magnifier and arrows.</p><canvas id="camMagnify" width="132" height="132" aria-label="Magnified selection"></canvas></div></div><div id="camOrientation" hidden><div class="cam-help">Check that the yellow 20 marker sits on the red double-20 segment. The colours repeat, so the labels may be rotated. Shift the labels until 20 is correct before confirming point 1.</div><div class="cam-actions"><button class="btn outline" id="camRotateLeft">↶ Shift labels</button><button class="btn outline" id="camRotateRight">Shift labels ↷</button></div></div><div class="nudge"><button data-nudge="-1,0" aria-label="Move selection left">←</button><button data-nudge="0,-1" aria-label="Move selection up">↑</button><button data-nudge="0,1" aria-label="Move selection down">↓</button><button data-nudge="1,0" aria-label="Move selection right">→</button></div><div class="cam-actions"><button class="btn outline" id="camPrev">Previous point</button><button class="btn green" id="camNext" disabled>Confirm point</button></div></div>
@@ -35,6 +37,12 @@ export class CameraLab{
  <div id="camClear" hidden><div class="cam-help">Remove all darts after confirming the visit. Scoring resumes when the empty board is stable. If it stays stuck, use Verify empty board to check the live overlay.</div><div class="cam-actions"><button class="btn green" id="camResume" disabled>Board clear · resume</button><button class="btn outline" id="camVerifyClear">Verify empty board</button><button class="btn outline" id="camRecheck">Recalibrate</button></div></div>
  <details class="cam-data"><summary>Camera diagnostics &amp; training data</summary><p class="cam-help">Images are never emailed or sent to an API. Opt in to retain cropped before/after board images locally. Export only when you are happy to share them.</p><label class="cam-check"><input id="camRecord" type="checkbox"> Save labelled throw samples on this device</label><p class="cam-help">Automatic samples are saved only after you confirm the visit. Turn off auto-fill to label the precise dart contact point as well.</p><div class="cam-metrics"><div><span>Saved samples</span><strong id="camSamples">0</strong></div><div><span>Frame processing</span><strong id="camFps">–</strong></div><div><span>Change area</span><strong id="camChange">–</strong></div><div><span>Frame motion</span><strong id="camMotion">–</strong></div><div><span>Board alignment</span><strong id="camDrift">–</strong></div><div><span>Startup alignment</span><strong id="camAlignment">–</strong></div></div><div class="cam-actions"><button class="btn outline" id="camExport">Export samples</button><button class="btn outline" id="camDelete">Delete samples</button></div><a class="btn outline full" href="./replay.html">Replay exported samples</a></details>
  `;this.el={};for(const el of this.root.querySelectorAll('[id]'))this.el[el.id]=el;const e=this.el;this.video=e.camVideo;this.overlay=e.camOverlay;
+ this.voice=createScoreVoice(globalThis,status=>e.camVoiceStatus.textContent=status);
+ try{e.camSpeak.checked=localStorage.getItem('bully-score-voice-v1')!=='off'}catch{}
+ this.voice.setEnabled(e.camSpeak.checked);
+ if(!this.voice.supported){e.camSpeak.disabled=true;e.camVoiceTest.disabled=true;e.camVoiceStatus.textContent='Voice is unavailable in this browser. Visual scores still work.'}
+ e.camSpeak.addEventListener('change',()=>{this.voice.setEnabled(e.camSpeak.checked);try{localStorage.setItem('bully-score-voice-v1',e.camSpeak.checked?'on':'off')}catch{}});
+ e.camVoiceTest.addEventListener('click',()=>{if(!e.camSpeak.checked){e.camSpeak.checked=true;e.camSpeak.dispatchEvent(new Event('change'))}this.voice.test()});
  const on=(key,fn)=>e[key].addEventListener('click',fn);on('camStart',()=>this.start());on('camRefresh',()=>this.refreshCameraSources());on('camSwitch',()=>this.switchCamera());e.camSource.addEventListener('change',()=>this.updateSourceControls());navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(!this.root.hidden)this.refreshCameraSources()});on('camStop',()=>this.stop('Camera stopped. Manual scoring still works.'));on('camCalibrate',()=>this.beginCalibration(false,true));on('camManualCalibrate',()=>this.beginCalibration(false,false));on('camReuse',()=>this.beginCalibration(true));on('camRecoverView',()=>this.recoverView());on('camNext',()=>this.nextPoint());on('camPrev',()=>this.previousPoint());on('camRedo',()=>this.beginCalibration(false,true));on('camEdit',()=>this.editCalibration());on('camRotateLeft',()=>this.rotateProposal(-2));on('camRotateRight',()=>this.rotateProposal(2));on('camArm',()=>this.arm());on('camConfirmLive',()=>this.confirmLiveView());on('camAdjustLive',()=>this.adjustLiveView());e.camShowLive.addEventListener('change',()=>this.updateReferenceView());on('camManual',()=>this.manualReview());on('camReviewVisit',()=>this.reviewVisit?.());on('camMiss',()=>this.reviewMiss());on('camCheckView',()=>this.recalibrate());e.camEngine.addEventListener('change',()=>{if(['watch','clear','review'].includes(this.mode))this.pause('Detection engine changed. Verify the empty board and live overlay before resuming.')});on('camReject',()=>this.reject());on('camAccept',()=>this.accept());on('camResume',()=>this.resume());on('camVerifyClear',()=>this.verifyClear());on('camRecheck',()=>this.recalibrate());on('camExport',()=>this.export());on('camDelete',()=>this.clearData());e.camToken.addEventListener('change',()=>this.selectToken());this.overlay.addEventListener('pointerdown',ev=>{this.pointAt(ev);if(this.mode==='mark'&&!this.autoBusy&&ev.isPrimary!==false){this.dragId=ev.pointerId;this.overlay.setPointerCapture?.(ev.pointerId)}});this.overlay.addEventListener('pointermove',ev=>{if(this.mode==='mark'&&this.dragId===ev.pointerId)this.pointAt(ev)});for(const event of ['pointerup','pointercancel','lostpointercapture'])this.overlay.addEventListener(event,()=>{this.dragId=null});this.overlay.addEventListener('keydown',ev=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];if(d){ev.preventDefault();this.nudge(...d)}});this.root.querySelectorAll('[data-nudge]').forEach(b=>b.addEventListener('click',()=>this.nudge(...b.dataset.nudge.split(',').map(Number))));this.video.addEventListener('resize',()=>{if(this.profile&&this.stream&&(this.video.videoWidth!==this.profile.width||this.video.videoHeight!==this.profile.height))this.pause('Camera resolution or orientation changed. Recalibrate.')});
  }
  open(){this.root.hidden=false;this.root.scrollIntoView({behavior:'smooth',block:'start'});this.refreshCameraSources();}
@@ -81,7 +89,8 @@ export class CameraLab{
    this.refreshCameraSources();
   }
  }
- stop(message='Camera stopped.'){this.captureToken++;clearInterval(this.timer);this.timer=null;const s=this.stream;this.stream=null;this.device=null;if(s)s.getTracks().forEach(t=>t.stop());this.video.srcObject=null;this.wake?.release?.().catch(()=>{});this.wake=null;this.profile=null;this.autoBusy=false;this.autoProposal=null;this.autoPoints=null;this.editPoints=null;this.autoSamples?.clear();this.frame=null;this.referenceFrame=null;this.lastCandidate=null;this.rejectedModel=null;this.baseline=null;this.baselineCrop=null;this.empty=null;this.registration=null;this.aiEpoch=(this.aiEpoch||0)+1;this.pending=null;this.recoveryProfile=null;if(this.el.camRecoverView)this.el.camRecoverView.hidden=true;this.el.camMeta.textContent='v'+CAMERA_VERSION+' · No stream';this.el.camSafe.checked=false;this.setMode('idle',message);}
+ announceDart(token){this.voice?.announce(token)}
+ stop(message='Camera stopped.'){this.voice?.cancel();this.captureToken++;clearInterval(this.timer);this.timer=null;const s=this.stream;this.stream=null;this.device=null;if(s)s.getTracks().forEach(t=>t.stop());this.video.srcObject=null;this.wake?.release?.().catch(()=>{});this.wake=null;this.profile=null;this.autoBusy=false;this.autoProposal=null;this.autoPoints=null;this.editPoints=null;this.autoSamples?.clear();this.frame=null;this.referenceFrame=null;this.lastCandidate=null;this.rejectedModel=null;this.baseline=null;this.baselineCrop=null;this.empty=null;this.registration=null;this.aiEpoch=(this.aiEpoch||0)+1;this.pending=null;this.recoveryProfile=null;if(this.el.camRecoverView)this.el.camRecoverView.hidden=true;this.el.camMeta.textContent='v'+CAMERA_VERSION+' · No stream';this.el.camSafe.checked=false;this.setMode('idle',message);}
  pause(msg){if(!this.stream)return;this.aiEpoch=(this.aiEpoch||0)+1;clearInterval(this.timer);this.timer=null;this.recoveryProfile=this.profile?.valid&&this.video.videoWidth===this.profile.width&&this.video.videoHeight===this.profile.height?this.profile:null;this.profile=null;this.pending=null;this.el.camSafe.checked=false;this.setMode('paused',msg);this.saved=this.readProfile();this.el.camReuse.hidden=!this.saved;if(this.el.camRecoverView)this.el.camRecoverView.hidden=!this.recoveryProfile}
  readProfile(){try{const p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'null');if(p?.valid&&p.width===this.video.videoWidth&&p.height===this.video.videoHeight&&Array.isArray(p.points)&&p.points.length===LANDMARKS.length){const device=this.device;if(!device)return null;const same=p.deviceId&&device.deviceId?p.deviceId===device.deviceId:!!(p.device&&device.label!=='Camera'&&p.device===device.label);if(same)return p}}catch{}return null}
  capture(){if(!this.stream||this.video.readyState<2)throw Error('No usable camera frame');const w=this.video.videoWidth,h=this.video.videoHeight;const c=canvas(w,h);c.getContext('2d').drawImage(this.video,0,0,w,h);return c}
@@ -236,7 +245,7 @@ export class CameraLab{
  }
  startWatch(full,alignment){
   const p=this.profile,fresh=this.frameData(full);
-  this.aiEpoch=(this.aiEpoch||0)+1;this.aiTracker=new TipTracker();this.aiArmed=false;this.aiEmptyRun=0;this.aiNext=0;this.aiLastError=null;this.aiBadRuns=0;this.aiIdleFrame=null;this.aiLastInference=0;
+  this.aiEpoch=(this.aiEpoch||0)+1;this.aiTracker=new TipTracker();this.aiArmed=false;this.aiEmptyRun=0;this.aiNext=0;this.aiLastError=null;this.aiBadRuns=0;this.aiIdleFrame=null;this.aiLastInference=0;this.hybridPrior=[];this.hybridCandidate=null;this.hybridRun=0;this.hybridObservations=[];
   this.rejectedModel=null;this.empty=fresh.gray;this.registration=new LiveRegistration(fresh.gray,fresh.w,fresh.h,this.viewAnchors(p,fresh));this.referenceSignature=this.getSignature(fresh);this.resetWatch(fresh,full);this.drawReference(full);if(this.el.camShowLive)this.el.camShowLive.checked=false;
   // Keep the accepted empty view for recovery/diagnostics, not as a second
   // startup acceptance condition.
@@ -244,7 +253,7 @@ export class CameraLab{
   try{localStorage.setItem(PROFILE_KEY,JSON.stringify({...p,device:this.device?.label,deviceId:this.device?.deviceId||null}))}catch{}
   if(this.el.camAlignment)this.el.camAlignment.textContent=alignment;
   clearInterval(this.timer);this.timer=null;
-  this.setMode('watch','Watching. The live feed is analysed behind the approved empty-board reference. Throw one dart and wait for a provisional score.');this.timer=setInterval(()=>this.tick(),120)
+  this.setMode('watch','Watching. The live feed is analysed behind the approved empty-board reference. Throw one dart and wait for a provisional score.');if(this.el.camEngine?.value==='hybrid')this.warmHybrid();this.timer=setInterval(()=>this.tick(),120)
  }
  async arm(){
   if(this.mode!=='result'||!this.profile?.valid||!this.stream||!this.frame)return;
@@ -284,6 +293,62 @@ export class CameraLab{
    else this.pause('Could not start watching: '+e.message);
   }
  }
+ warmHybrid(){
+  if(this.hybridLoad||this.ai?.model||this.hybridLoadFailed)return;
+  this.ai??=new DartAI();
+  this.hybridLoad=this.ai.init().catch(()=>{this.hybridLoadFailed=true}).finally(()=>{this.hybridLoad=null});
+ }
+ async hybridTick(){
+  if(this.hybridBusy||!this.profile||!this.stream||!['watch','clear'].includes(this.mode))return;
+  const epoch=this.aiEpoch,profile=this.profile,mode=this.mode;
+  const current=()=>epoch===this.aiEpoch&&profile===this.profile&&mode===this.mode&&!!this.stream;
+  const reset=()=>{this.hybridCandidate=null;this.hybridRun=0;this.hybridObservations=[]};
+  this.hybridBusy=true;
+  try{
+   const {full,f}=this.captureScoring();
+   if(f.usable===false){reset();this.clearRun=0;this.detectorState('Check board view');return}
+   if(!this.baseline||!this.empty){this.detectorState('Verify empty board');return}
+   const motion=diff(this.previous||f.gray,f.gray,30).fraction;this.previous=f.gray;
+   if(this.el.camMotion)this.el.camMotion.textContent=(motion*100).toFixed(3)+'%';
+   if(mode==='clear'){
+    const near=hybridBoardClear(this.empty,f)&&motion<.005;
+    this.clearRun=near?(this.clearRun||0)+1:0;
+    this.el.camResume.disabled=!(near&&this.clearRun>=3&&this.canAccept());
+    this.detectorState(near?'Checking empty board':'Waiting for clear board');
+    if(!this.el.camResume.disabled){this.rejectedModel=null;this.hybridPrior=[];reset();this.resetWatch(f,full);this.setMode('watch','Board cleared. Watching next visit.');this.detectorState('Hybrid ready')}
+    return;
+   }
+   if(!this.canAccept()){reset();this.detectorState('Visit ready');return}
+   const base=rejectedReference(this.baseline,f.gray,this.rejectedModel),candidate=findDartChange(base,f.gray,f.w,f.h);
+   if(this.el.camChange)this.el.camChange.textContent=(candidate.fraction*100).toFixed(3)+'%';
+   if(motion>.022||candidate.kind==='blocked'||candidate.kind==='none'){reset();this.detectorState(candidate.kind==='blocked'||motion>.022?'Waiting for motion':'Hybrid watching');return}
+   const estimate=estimateImpact(base,f.gray,f.w,f.h,candidate,p=>scorePixel(profile,this.imagePoint(p,f.w,f.h)));
+   if(!sameChange(this.hybridCandidate,candidate)){this.hybridCandidate=candidate;this.hybridRun=1;this.hybridObservations=[estimate];this.detectorState('Checking new dart');return}
+   this.hybridRun++;this.hybridObservations.push(estimate);
+   if(this.hybridRun<3){this.detectorState('Checking new dart');return}
+   const visual=consensusImpact(this.hybridObservations,estimate);reset();
+   if(!this.el.camAutoDraft?.checked||!visual){this.detectorState('Needs review');this.openReview(candidate,f,'change',full);return}
+   let tips=[],aiMs=0;
+   if(this.ai?.model){
+    try{const begin=performance.now();const prediction=await this.ai.infer(full,modelCrop(profile.bounds,profile.width,profile.height),.35);aiMs=Math.round(performance.now()-begin);const observed=projectDetection(prediction,profile);if(observed.ok)tips=observed.tips}
+    catch{this.ai?.dispose?.();this.hybridLoadFailed=true}
+   }else this.warmHybrid();
+   if(!current()||!this.canAccept())return;
+   const b=profile.bounds,toLocal=p=>[(p[0]-b.x)*f.w/b.w,(p[1]-b.y)*f.h/b.h];
+   const result=chooseHybridImpact({base,frame:f,candidate,visual,tips,toLocal,prior:this.hybridPrior});
+   if(!result){this.detectorState('Needs review');this.openReview(candidate,f,'change',full);return}
+   const point=this.imagePoint(result.point,f.w,f.h),board=result.result.board,id=uuid(),evidence=result.evidence;
+   if(!this.onDart(result.result.token,[board[0]/170,-board[1]/170],id,evidence))return;
+   this.hybridPrior??=[];this.hybridPrior.push(result.point);
+   if(this.el.camRecord?.checked){this.autoSamples??=new Map();this.autoSamples.set(id,{id,createdAt:Date.now(),eventType:'hybrid-draft',before:this.baselineCrop,after:this.crop(full),candidate,proposedToken:result.result.token,proposedPoint:point,impactEvidence:evidence,profile,device:{...this.device}})}
+   forgetAcceptedChange(this.baseline,f.gray,this.rejectedModel);this.resetWatch(f,full);
+   if(this.el.camFps)this.el.camFps.textContent=aiMs?aiMs+' ms AI · '+this.ai.accelerator:'Visual fallback';
+   this.el.camLastDraft.textContent=label(result.result.token)+'?';this.refreshVisitStatus();this.detectorState(evidence.source==='ai+visual'?'AI + visual dart added':'Visual fallback dart added');
+   this.el.camMessage.textContent=label(result.result.token)+' suggested. Review before confirming.';this.notify(label(result.result.token)+' · provisional score');
+   if(!this.canAccept())this.reviewVisit?.();
+  }catch(e){if(current()){reset();this.detectorState('Check board view');this.el.camMessage.textContent='Hybrid detector could not process this frame: '+e.message}}
+  finally{this.hybridBusy=false}
+ }
  async aiTick(){
   if(this.aiBusy||performance.now()<(this.aiNext||0))return;
   if(this.aiLastError){this.detectorState('AI unavailable');return}
@@ -298,6 +363,7 @@ export class CameraLab{
   this.aiBusy=true;
   try{
    this.ai??=new DartAI();
+   if(this.hybridLoad)await this.hybridLoad;
    if(!this.ai.model){this.detectorState('Loading AI');this.el.camMessage.textContent='Loading the local dart-tip model. Keep the board empty until AI ready.';await this.ai.init();}
    if(!current())return;
    const full=this.capture(),begin=performance.now();
@@ -365,6 +431,7 @@ export class CameraLab{
     if(this.video.paused)try{this.video.play()?.catch(()=>{})}catch{}
    }return
   }this.lastVideoTime=this.video.currentTime;this.lastFrameAt=performance.now();
+  if(this.el.camEngine?.value==='hybrid'){void this.hybridTick();return}
   if(this.el.camEngine?.value==='ai'){void this.aiTick();return}
   let started=performance.now();
   try{
@@ -441,14 +508,14 @@ export class CameraLab{
   this.el.camAccept.disabled=!this.pending.token;
   if(this.el.camReject)this.el.camReject.textContent=miss?'Cancel':'No dart — keep watching';
   if(this.el.camAccept)this.el.camAccept.textContent=miss?'Confirm manual miss':'Confirm landed dart';
-  this.setMode('review',miss?'Confirm a real missed attempt.':'Verify a real landed dart before adding a score.');this.redraw()
+  this.setMode('review',miss?'Confirm a real missed attempt.':'Verify a real landed dart before adding a score.');if(eventType==='change')this.voice?.speak('Check dart');this.redraw()
  }catch(e){this.notify('Could not capture review: '+e.message,true)}}
  manualReview(){if(this.mode!=='watch'||!this.canAccept()){this.notify('Confirm the current visit first.',true);return}if(this.el.camEngine?.value==='ai'){const full=this.capture(),f=this.frameData(full),tip=this.aiTracker?.pending||this.aiTracker?.unmatched?.[0],b=this.profile.bounds;const candidate=tip?{kind:'candidate',endpoint:[(tip.point[0]-b.x)*f.w/b.w,(tip.point[1]-b.y)*f.h/b.h]}:{kind:'none'};this.openReview(candidate,f,'manual-capture',full);if(this.pending&&tip)this.pending.aiTip=tip;return}const {full,f}=this.captureScoring();if(f.usable===false){this.notify('Verify board alignment before reviewing a camera frame.',true);return}this.openReview(findDartChange(rejectedReference(this.baseline,f.gray,this.rejectedModel),f.gray,f.w,f.h),f,'manual-capture',full)}
  reviewMiss(){if(this.mode!=='watch'||!this.canAccept())return;const {full,f}=this.captureScoring();this.openReview({kind:'none'},f,'miss',full)}
  selectToken(){if(!this.pending)return;const v=this.el.camToken.value;this.pending.token=this.pending.eventType==='miss'?(v==='M'?'M':''):(v!=='M'&&tokens.includes(v)?v:'');this.el.camToken.value=this.pending.token;this.el.camAccept.disabled=!this.pending.token;this.el.camCandidateTag.textContent='Human-selected score';if(this.pending.token)this.el.camCandidate.textContent=label(this.pending.token)}
  async persistReview(outcome){const p=this.pending;if(!p||!this.el.camRecord.checked)return;const suggested=p.suggestion?scorePixel(this.profile,p.suggestion):null;const actual=p.humanPoint?scorePixel(this.profile,p.humanPoint):null;const metadata={id:p.id,createdAt:p.createdAt,eventType:p.eventType,outcome,verifiedToken:outcome==='accepted'?p.token:null,manualPoint:p.humanPoint,manualBoardPoint:actual?.board||null,proposedToken:suggested?.token||null,proposedPoint:p.suggestion,alternative:p.alternative,detector:p.candidate,calibration:{H:this.profile.H,inverse:this.profile.inverse,points:this.profile.points,width:this.profile.width,height:this.profile.height,median:this.profile.median,max:this.profile.max,minor:this.profile.minor,createdAt:this.profile.createdAt},crop:{...this.profile.bounds},device:{label:this.device?.label,width:this.device?.width,height:this.device?.height,frameRate:this.device?.frameRate}};try{const before=p.before?await jpeg(p.before):null,after=await jpeg(p.after);await saveSample({...metadata,before,after});await this.updateCount()}catch(e){this.notify('Sample not saved: '+e.message,true)}}
- async accept(){if(this.accepting||!this.pending?.token||!this.canAccept())return;if(this.pending.token==='M'&&this.pending.eventType!=='miss'){this.pending.token='';this.el.camToken.value='';this.el.camAccept.disabled=true;this.notify('A miss must be entered manually after a real throw.',true);return}this.accepting=true;this.el.camAccept.disabled=true;const p=this.pending;try{const token=p.token;const point=token==='M'?null:p.humanPoint||p.suggestion;const board=point?scorePixel(this.profile,point).board:null;const pos=board?[board[0]/170,-board[1]/170]:null;if(!this.onDart(token,pos)){this.notify('Dart not added. Check the current visit.',true);return}await this.persistReview('accepted');if(this.pending!==p)return;if(p.aiTip)this.aiTracker?.accept(p.aiTip);if(p.eventType!=='miss'){forgetAcceptedChange(this.baseline,p.gray,this.rejectedModel);this.baseline=p.gray;this.baselineCrop=p.after;this.previous=p.gray;}this.pending=null;this.frame=null;this.stable=0;this.lastCandidate=null;this.refreshVisitStatus();this.setMode('watch','Draft score added. Confirm the visit after all throws.');}finally{this.accepting=false;if(this.mode==='review')this.el.camAccept.disabled=false}}
- async reject(){if(this.accepting||!this.pending)return;this.accepting=true;const p=this.pending;try{await this.persistReview('not-dart');if(this.pending!==p)return;if(p.aiTip)this.aiTracker?.reject(p.aiTip);if(p.eventType!=='miss'){this.rejectedModel=rememberRejected(this.baseline,p.gray,this.rejectedModel);this.baseline=p.gray;this.baselineCrop=p.after;this.previous=p.gray}this.pending=null;this.frame=null;this.stable=0;this.lastCandidate=null;this.candidateRun=0;this.setMode('watch','Change marked as not a dart. Known appearance changes will be ignored. Watching again.')}finally{this.accepting=false}}
+ async accept(){if(this.accepting||!this.pending?.token||!this.canAccept())return;if(this.pending.token==='M'&&this.pending.eventType!=='miss'){this.pending.token='';this.el.camToken.value='';this.el.camAccept.disabled=true;this.notify('A miss must be entered manually after a real throw.',true);return}this.accepting=true;this.el.camAccept.disabled=true;const p=this.pending;try{const token=p.token;const point=token==='M'?null:p.humanPoint||p.suggestion;const board=point?scorePixel(this.profile,point).board:null;const pos=board?[board[0]/170,-board[1]/170]:null;if(!this.onDart(token,pos)){this.notify('Dart not added. Check the current visit.',true);return}await this.persistReview('accepted');if(this.pending!==p)return;if(p.aiTip)this.aiTracker?.accept(p.aiTip);if(p.eventType!=='miss'){forgetAcceptedChange(this.baseline,p.gray,this.rejectedModel);this.baseline=p.gray;this.baselineCrop=p.after;this.previous=p.gray;}this.pending=null;this.frame=null;this.stable=0;this.lastCandidate=null;this.hybridCandidate=null;this.hybridRun=0;this.hybridObservations=[];this.refreshVisitStatus();this.setMode('watch','Draft score added. Confirm the visit after all throws.');}finally{this.accepting=false;if(this.mode==='review')this.el.camAccept.disabled=false}}
+ async reject(){if(this.accepting||!this.pending)return;this.accepting=true;const p=this.pending;try{await this.persistReview('not-dart');if(this.pending!==p)return;if(p.aiTip)this.aiTracker?.reject(p.aiTip);if(p.eventType!=='miss'){this.rejectedModel=rememberRejected(this.baseline,p.gray,this.rejectedModel);this.baseline=p.gray;this.baselineCrop=p.after;this.previous=p.gray}this.pending=null;this.frame=null;this.stable=0;this.lastCandidate=null;this.candidateRun=0;this.hybridCandidate=null;this.hybridRun=0;this.hybridObservations=[];this.setMode('watch','Change marked as not a dart. Known appearance changes will be ignored. Watching again.')}finally{this.accepting=false}}
  async saveAutoLabel(sample,token){
   const {profile:p,device,before,after,...s}=sample;
   try{await saveSample({...s,outcome:'accepted',verifiedToken:token,manualPoint:null,manualBoardPoint:null,detector:s.candidate,calibration:{H:p.H,inverse:p.inverse,points:p.points,width:p.width,height:p.height,median:p.median,max:p.max,minor:p.minor,createdAt:p.createdAt},crop:{...p.bounds},device:{label:device?.label,width:device?.width,height:device?.height,frameRate:device?.frameRate},before:before?await jpeg(before):null,after:await jpeg(after)});await this.updateCount()}catch(e){this.notify('Sample not saved: '+e.message,true)}
@@ -456,12 +523,12 @@ export class CameraLab{
  onVisitConfirmed(reviewed=[]){
   // The score is now human-reviewed. Never store a raw prediction as a label.
   const keep=this.el.camRecord?.checked?reviewed.map(d=>[this.autoSamples?.get(d.cameraSampleId),d.token]).filter(([s])=>s):[];
-  this.autoSamples?.clear();this.aiEpoch=(this.aiEpoch||0)+1;this.aiEmptyRun=0;if(keep.length)(async()=>{for(const [s,t] of keep)await this.saveAutoLabel(s,t)})();
+  this.autoSamples?.clear();this.aiEpoch=(this.aiEpoch||0)+1;this.aiEmptyRun=0;this.hybridPrior=[];this.hybridCandidate=null;this.hybridRun=0;this.hybridObservations=[];if(keep.length)(async()=>{for(const [s,t] of keep)await this.saveAutoLabel(s,t)})();
   if(!this.profile?.valid||!this.stream||!this.timer||!['watch','review','clear'].includes(this.mode))return;this.pending=null;this.frame=null;this.stable=0;this.clearRun=0;this.lastCandidate=null;this.el.camLastDraft.textContent='–';this.refreshVisitStatus();this.el.camResume.disabled=true;this.setMode('clear','Visit confirmed. Remove darts; scoring will resume once the board is stable.')}
  onNewMatch(){if(this.stream&&this.profile)this.onVisitConfirmed()}
  boardClear(f){const c=findDartChange(this.empty,f.gray,f.w,f.h);return c.kind==='none'&&c.fraction<.005}
  verifyClear(){if(this.mode!=='clear'||!this.profile?.valid||!this.stream)return;if(!this.canAccept()||(this.getVisitCount?.()||0)>0){this.notify('Start the next empty visit first.',true);return}clearInterval(this.timer);this.timer=null;this.verifyLiveView('Empty-board check requested. Use only when all darts have been removed and the overlay matches.')}
- resume(){if(this.mode!=='clear'||this.el.camResume.disabled||!this.canAccept())return;try{const {full,f}=this.captureScoring();if(f.usable===false||!this.boardClear(f)){this.notify('Board is not yet clear.',true);return}this.rejectedModel=null;this.resetWatch(f,full);this.detectorState('Ready');this.refreshVisitStatus();this.setMode('watch','Board cleared. Watching next visit.')}catch(e){this.pause(e.message)}}
+ resume(){if(this.mode!=='clear'||this.el.camResume.disabled||!this.canAccept())return;try{const {full,f}=this.captureScoring();if(f.usable===false||!this.boardClear(f)){this.notify('Board is not yet clear.',true);return}this.rejectedModel=null;this.hybridPrior=[];this.hybridCandidate=null;this.hybridRun=0;this.hybridObservations=[];this.resetWatch(f,full);this.detectorState('Ready');this.refreshVisitStatus();this.setMode('watch','Board cleared. Watching next visit.')}catch(e){this.pause(e.message)}}
  recalibrate(){this.pause('Camera needs a fresh verified reference. Confirm the empty board, then calibrate.')}
  async updateCount(){try{this.samples=await countSamples();this.el.camSamples.textContent=String(this.samples)}catch{this.el.camSamples.textContent='Unavailable'}}
  async export(){try{const data=await exportDataset();download(data,'bully-camera-samples-'+new Date().toISOString().slice(0,10)+'.json');this.notify('Dataset exported locally.');}catch(e){this.notify('Export failed: '+e.message,true)}}

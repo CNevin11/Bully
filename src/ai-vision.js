@@ -11,7 +11,7 @@ export function modelCrop(bounds,width,height){
  // Padding is allowed at the image edge; preserve a square without stretching.
  return {x:Math.round(bounds.x+bounds.w/2-side/2),y:Math.round(bounds.y+bounds.h/2-side/2),side,width,height};
 }
-export function decodeKeypoints(outputs,crop){
+export function decodeKeypoints(outputs,crop,tipThreshold=.80){
  if(outputs.length!==2||outputs.some(v=>!v?.length))throw Error('Unexpected model output');
  // The model returns [1,10,N] (8 board scores, x,y) and [1,3,N] (tip score,x,y).
  const [board,tip]=outputs;
@@ -24,7 +24,7 @@ export function decodeKeypoints(outputs,crop){
   let i=0;for(let j=1;j<n;j++)if(board[c*n+j]>board[c*n+i])i=j;
   if(board[c*n+i]>=.80)raw.push({id:c,confidence:board[c*n+i],x:board[8*n+i],y:board[9*n+i]});
  }
- for(let i=0;i<m;i++)if(tip[i]>=.80)raw.push({id:8,confidence:tip[i],x:tip[m+i],y:tip[2*m+i]});
+ for(let i=0;i<m;i++)if(tip[i]>=tipThreshold)raw.push({id:8,confidence:tip[i],x:tip[m+i],y:tip[2*m+i]});
  const scale=raw.some(k=>Math.abs(k.x)>2||Math.abs(k.y)>2)?SIZE:1;
  for(const k of raw){
   const x=k.x/scale,y=k.y/scale;
@@ -91,7 +91,7 @@ export class DartAI{
   for(const accelerator of candidates){try{this.model=await runtime.loadAndCompile(MODEL_URL,{accelerator,...(accelerator==='wasm'?{cpuOptions:{numThreads:1}}:{})});this.accelerator=accelerator;return}catch(e){error=e}}
   throw error||Error('AI model not available');
  }
- async infer(source,crop){
+ async infer(source,crop,tipThreshold=.80){
   if(!this.model)throw Error('AI model is not ready');
   const c=this.canvas??=document.createElement('canvas');c.width=SIZE;c.height=SIZE;
   const ctx=c.getContext('2d',{alpha:false,willReadFrequently:true});
@@ -110,7 +110,7 @@ export class DartAI{
     try{if(t.accelerator!=='wasm')cpu=await t.moveTo('wasm');buffers.push(cpu.toTypedArray().slice())}
     finally{if(cpu!==t)cpu.delete();t.delete()}
    }
-   return decodeKeypoints(buffers,crop);
+   return decodeKeypoints(buffers,crop,tipThreshold);
   }finally{tensor?.delete();if(out){for(const t of out)t?.delete();out.delete?.();}}
  }
  dispose(){this.model?.delete();this.model=null}

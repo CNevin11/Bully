@@ -3,7 +3,7 @@ const ctx=new Proxy({}, {get(t,k){if(!t[k])t[k]=()=>{};return t[k]},set(t,k,v){t
 const backing=new Map();
 const elementFactory=()=>{const objs=new Map();return id=>{if(!objs.has(id))objs.set(id,{id,style:{},classList:{toggle(){}},dataset:{},innerHTML:'',textContent:'',hidden:false,disabled:false,value:'',clientWidth:360,events:{},addEventListener(name,fn){this.events[name]=fn},setAttribute(name,value){this[name]=value},getContext(){return ctx},width:800,height:800,querySelector(){return null},focus(){}});return objs.get(id)}};
 const code=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').replace(/^import .*?;$/gm,'');
-class CameraLab{constructor(){this.mode='idle'}onVisitConfirmed(){}onNewMatch(){}stop(){}open(){}start(){}}
+class CameraLab{constructor(){this.mode='idle';this.spoken=[]}announceDart(t){this.spoken.push(t)}onVisitConfirmed(){}onNewMatch(){}stop(){}open(){}start(){}}
 function env(){const element=elementFactory(), document={documentElement:{dataset:{}},getElementById:element,querySelectorAll(){return []},addEventListener(){}};const localStorage={getItem:k=>backing.get(k)||null,setItem:(k,v)=>backing.set(k,v)};const context={...domain,CameraLab,document,window:{scrollTo(){},addEventListener(){}},localStorage,navigator:{},location:{protocol:'http:',hostname:'localhost'},setTimeout(){},clearTimeout(){},console,Math,Map,Array,JSON,Number,Object,String,Date};vm.createContext(context);return context}
 test('existing manual scoring, profiles, analytics, archives and simulated reload',()=>{let c=env();vm.runInContext(code,c);
 vm.runInContext(`
@@ -60,8 +60,10 @@ test(metrics.average.value(profileDays(bro.id)[0])===180,'average calculation');
 const oldId=state.sessionId;
 startMatch(301,1,[ciaran]);
 test(receiveCameraDart('T20',[0,0]),'camera proposal accepted to draft');
+test(cameraLab.spoken.join(',')==='T20','camera score announced once');
 test(state.history.length===0,'camera never commits direct');
 add('T20');add('S20');confirm();
+test(cameraLab.spoken.join(',')==='T20','manual input and visit confirmation do not repeat callout');
 test(db.sessions.length===2,'new game retained first');
 test(db.sessions.find(x=>x.id===oldId).history.length===2,'previous session retained');
 test(profileDays(ciaran.id)[0].points===200&&profileDays(ciaran.id)[0].darts===6,'weighted lifetime avg');
