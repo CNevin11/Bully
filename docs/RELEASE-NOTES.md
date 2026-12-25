@@ -71,3 +71,9 @@ Not verified: actual rendered browser UI, iPhone Safari/home screen/permission, 
 - Stats shows confirmed scoring-segment frequencies by player and selected period, including historical visits and bust darts. Single inner/outer regions share a frequency; no exact coordinates are fabricated. Misses are shown separately.
 - Forfeit explicitly selects the forfeiting player, records match win/loss/forfeit, retains confirmed darts and actual legs, and discards unconfirmed drafts. Solo practice can end without awarding an opponent win. Undo restores the previous state.
 - Header displays the version; service worker cache version updated. Camera detection logic unchanged.
+
+# v0.1.7 — No inferred misses
+- Automatic draft code already excluded misses; however, automatic/manual image review could preselect a miss from an off-board endpoint. An inferred miss is now disallowed throughout image review (including board taps and acceptance). Explicit Record miss / bounce-out and manual keypad miss remain available.
+- Wait indefinitely for a genuine observed change; three consecutive fresh observations of a stable candidate are required. A stalled feed resets candidate evidence. Compact visual changes are withheld from auto-drafting and require confirmation.
+- Review labels distinguish an unverified image change from a confirmed landed dart; dismiss any false change without counting a throw. Calibration, confirmed scoring rules and player records are unchanged.
+- This is a targeted safeguard, not a verified physical-camera false-positive fix. Lighting or shadows may still resemble a dart; review all provisional scores.

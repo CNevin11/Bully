@@ -23,3 +23,8 @@ test('two distinct strong changes are flagged for individual review instead of s
  for(const [x0,y0] of [[140,145],[280,250]])for(let x=x0;x<x0+36;x++)for(let y=y0;y<y0+2;y++)b[y*w+x]=60;
  const c=findChange(a,b,w,h);assert.equal(c.kind,'candidate');assert.equal(c.multiple,true);
 });
+
+test('compact shadow or focus patch is not an automatic dart candidate',()=>{
+ const w=100,h=100,a=new Uint8Array(w*h).fill(120),b=a.slice();for(let y=40;y<54;y++)for(let x=40;x<54;x++)b[y*w+x]=76;
+ assert.equal(findChange(a,b,w,h).kind,'uncertain');
+});

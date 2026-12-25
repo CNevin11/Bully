@@ -48,3 +48,27 @@ test('saved calibration is tied to selected camera as well as resolution',async(
  const original=globalThis.localStorage;Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>JSON.stringify(profile)}});
  try{lab.device={label:'iPhone',deviceId:'iphone'};assert.equal(CameraLab.prototype.readProfile.call(lab),null);lab.device={label:'FaceTime Camera',deviceId:'mac'};assert.deepEqual(CameraLab.prototype.readProfile.call(lab),profile);lab.video.videoWidth=1080;assert.equal(CameraLab.prototype.readProfile.call(lab),null)}finally{Object.defineProperty(globalThis,'localStorage',{configurable:true,value:original})}
 });
+
+test('two minutes of fresh idle frames, exposure shifts and transient changes never register a dart',()=>{
+ const w=100,h=100,base=new Uint8Array(w*h).fill(120);let current=base,events=0;
+ const lab=Object.create(CameraLab.prototype);Object.assign(lab,{stream:{},mode:'watch',profile:{width:w,height:h},video:{videoWidth:w,videoHeight:h,readyState:4,currentTime:0},baseline:base,previous:base,stable:0,driftFrames:0,lastVideoTime:-1,referenceSignature:[],getSignature:()=>[],frameData:()=>({gray:current,w,h}),canAccept:()=>true,el:{camMessage:{},camDetector:{},camChange:{},camFps:{}},handleStableChange(){events++;this.baseline=current;this.lastCandidate=null},pause(m){throw Error(m)}});
+ function tick(n=1){for(let i=0;i<n;i++){lab.video.currentTime+=.2;lab.tick()}}
+ for(let i=0;i<600;i++){current=new Uint8Array(w*h).fill(120+(i%5));tick()}
+ assert.equal(events,0);assert.equal(lab.mode,'watch');assert.equal(lab.el.camDetector.textContent,'Watching');
+ // A small shaft-like transient is not present on three consecutive frames.
+ current=base.slice();for(let x=40;x<53;x++)current[50*w+x]=65;tick(2);assert.equal(events,0);current=base;tick();assert.equal(events,0);
+ current=base.slice();for(let x=40;x<53;x++)current[50*w+x]=65;tick(2);assert.equal(events,0);tick();assert.equal(events,1);tick(10);assert.equal(events,1);
+});
+
+test('off-board camera endpoint cannot preselect a miss, even via a board tap or manipulated select; explicit miss remains available',async()=>{
+ const {LANDMARKS,calibrate,project,polar}=await import('../src/geometry.js');const profile=calibrate(LANDMARKS.map(l=>[960+l.point[0]*2,540-l.point[1]*2]),1920,1080);assert.ok(profile.valid);
+ const f={gray:new Uint8Array(100),w:10,h:10},full={width:1920,height:1080},drafts=[];const lab=Object.create(CameraLab.prototype);
+ Object.assign(lab,{mode:'watch',profile,stream:{},baselineCrop:{},baseline:f.gray,el:Object.fromEntries(['camToken','camCandidate','camCandidateTag','camReviewText','camAccept','camReject','camRecord'].map(k=>[k,{}])),overlay:{getBoundingClientRect:()=>({left:0,top:0,width:1920,height:1080})},imagePoint:p=>p,frameData:()=>f,capture:()=>full,crop:()=>({}),redraw(){},setMode(m){this.mode=m},notify(){},canAccept:()=>true,onDart(t,pos){drafts.push([t,pos]);return true},persistReview:async()=>{}});
+ lab.openReview({kind:'candidate',endpoint:[0,0],alternative:[100,100]},f,'change',full);
+ assert.equal(lab.pending.token,'');assert.equal(lab.el.camAccept.disabled,true);assert.doesNotMatch(lab.el.camToken.innerHTML,/value="M"/);
+ lab.pointAt({clientX:5,clientY:5});assert.equal(lab.pending.token,'');assert.equal(lab.el.camAccept.disabled,true);
+ lab.el.camToken.value='M';lab.selectToken();assert.equal(lab.pending.token,'');lab.pending.token='M';await lab.accept();assert.deepEqual(drafts,[]);
+ await lab.reject();assert.equal(lab.mode,'watch');assert.deepEqual(drafts,[]);
+ lab.openReview({kind:'candidate',endpoint:[0,0],alternative:project(profile.inverse,polar(50,0))},f,'change',full);assert.equal(lab.pending.token,'S20');await lab.reject();
+ lab.reviewMiss();assert.equal(lab.pending.token,'M');assert.equal(lab.el.camAccept.disabled,false);lab.pointAt({clientX:960,clientY:540});assert.equal(lab.pending.token,'M');await lab.accept();assert.deepEqual(drafts,[['M',null]]);assert.equal(lab.mode,'watch');
+});
