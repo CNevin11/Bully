@@ -1,10 +1,10 @@
 import {LANDMARKS,BOARD,calibrate,project,polar,scorePixel,SECTORS} from './geometry.js';
 import {proposeCalibration,pointsFromProposal,proposalTop} from './auto-calibration.js';
-import {rgbaToGray,diff,findChange,sameChange,signature,patchDifference,rejectedReference,rememberRejected,forgetAcceptedChange} from './vision.js';
+import {rgbaToGray,diff,findChange,sameChange,estimateImpact,consensusImpact,signature,patchDifference,rejectedReference,rememberRejected,forgetAcceptedChange} from './vision.js';
 import {registerView,alignedReference} from './view-registration.js';
 import {countSamples,saveSample,exportDataset,deleteSamples} from './dataset.js';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const CAMERA_VERSION='0.1.10';
+const CAMERA_VERSION='0.1.11';
 const PROFILE_KEY='bully-camera-calibration-v1';
 const label=t=>t==='M'?'Miss (0)':t==='50'?'Bull (50)':t==='25'?'Outer bull (25)':t;
 const tokens=['M','25','50',...SECTORS.flatMap(n=>['S'+n,'D'+n,'T'+n])];
@@ -282,37 +282,40 @@ export class CameraLab{
    if(!this.canAccept()){this.lastCandidate=null;this.detectorState('Visit ready');this.el.camMessage.textContent='Review the provisional scores and confirm the current visit before throwing again.';this.refreshVisitStatus();return}
    if(this.stable<3){this.lastCandidate=null;this.detectorState('Stabilising');return}
    // Small darts must not be rejected solely by whole-frame change percentage.
-   const candidate=findChange(rejectedReference(this.baseline,f.gray,this.rejectedModel),f.gray,f.w,f.h);this.el.camChange.textContent=(candidate.fraction*100).toFixed(3)+'%';this.el.camFps.textContent=Math.round(performance.now()-started)+' ms/frame';
+   const base=rejectedReference(this.baseline,f.gray,this.rejectedModel),candidate=findChange(base,f.gray,f.w,f.h);this.el.camChange.textContent=(candidate.fraction*100).toFixed(3)+'%';this.el.camFps.textContent=Math.round(performance.now()-started)+' ms/frame';
    if(candidate.kind==='blocked'){this.lastCandidate=null;this.detectorState('Obstructed');this.el.camMessage.textContent='Large change or obstruction; clear the view. No dart added.';return}
    if(candidate.kind==='none'){this.lastCandidate=null;this.detectorState('Watching');this.el.camMessage.textContent='Watching the hidden live feed for the next dart. If no draft appears, use Review current frame.';return}
-   if(!sameChange(this.lastCandidate,candidate)){this.lastCandidate=candidate;this.candidateRun=1;this.detectorState('Checking');return}
+   const impact=this.el.camAutoDraft?.checked?estimateImpact(base,f.gray,f.w,f.h,candidate,p=>scorePixel(this.profile,this.imagePoint(p,f.w,f.h))):null;
+   this.el.camFps.textContent=Math.round(performance.now()-started)+' ms/frame';
+   if(!sameChange(this.lastCandidate,candidate)){this.impactRun=[impact];this.lastCandidate=candidate;this.candidateRun=1;this.detectorState('Checking');return}
    // Three distinct fresh observations of the same change. Elapsed time on
    // its own is never evidence of a throw; inactivity cannot fill a dart slot.
-   this.candidateRun=(this.candidateRun||1)+1;if(this.candidateRun<3){this.detectorState('Checking');return}
-   this.lastCandidate=null;this.candidateRun=0;this.handleStableChange(candidate);
+   this.impactRun??=[];this.impactRun.push(impact);this.candidateRun=(this.candidateRun||1)+1;if(this.candidateRun<3){this.detectorState('Checking');return}
+   this.lastCandidate=null;this.candidateRun=0;this.handleStableChange(candidate,this.impactRun);this.impactRun=[];
   }catch(e){this.pause('Camera processing paused: '+e.message)}
  }
- handleStableChange(candidate){
+ handleStableChange(candidate,observations=[]){
   // Reconfirm against one frozen frame; the evidence and new baseline must match.
-  const full=this.capture(),f=this.frameData(full),verified=findChange(rejectedReference(this.baseline,f.gray,this.rejectedModel),f.gray,f.w,f.h);
+  const full=this.capture(),f=this.frameData(full),base=rejectedReference(this.baseline,f.gray,this.rejectedModel),verified=findChange(base,f.gray,f.w,f.h);
   if(!sameChange(candidate,verified)){this.detectorState('Checking');return}
   const useAuto=this.el.camAutoDraft?.checked&&verified.kind==='candidate'&&!verified.multiple;
   if(useAuto){
-   const points=[verified.endpoint,verified.alternative].filter(Boolean).map(p=>this.imagePoint(p,f.w,f.h));
-   const proposed=points.map(p=>({point:p,result:scorePixel(this.profile,p)})).find(x=>x.result.token&&x.result.token!=='M');
+   const estimate=estimateImpact(base,f.gray,f.w,f.h,verified,p=>scorePixel(this.profile,this.imagePoint(p,f.w,f.h)));
+   const consensus=consensusImpact(observations.length?observations:[estimate],estimate);
+   const proposed=consensus?{...consensus,point:this.imagePoint(consensus.point,f.w,f.h)}:null;
    if(proposed){
     const board=proposed.result.board,pos=[board[0]/170,-board[1]/170];
     const record=!!this.el.camRecord?.checked,id=uuid();
-    if(this.onDart(proposed.result.token,pos,id)){
-     if(record){this.autoSamples??=new Map();if(this.autoSamples.size<12)this.autoSamples.set(id,{id,createdAt:Date.now(),eventType:'auto-draft',before:this.baselineCrop,after:this.crop(full),candidate:verified,proposedToken:proposed.result.token,proposedPoint:proposed.point,alternative:points.find(p=>p!==proposed.point)||null,profile:this.profile,device:{...this.device}})}
+    if(this.onDart(proposed.result.token,pos,id,proposed.evidence)){
+     if(record){this.autoSamples??=new Map();if(this.autoSamples.size<12)this.autoSamples.set(id,{id,createdAt:Date.now(),eventType:'auto-draft',before:this.baselineCrop,after:this.crop(full),candidate:verified,proposedToken:proposed.result.token,proposedPoint:proposed.point,alternative:this.imagePoint(proposed.tail,f.w,f.h),impactEvidence:proposed.evidence,profile:this.profile,device:{...this.device}})}
      forgetAcceptedChange(this.baseline,f.gray,this.rejectedModel);this.resetWatch(f,full);this.frame=null;this.el.camLastDraft.textContent=label(proposed.result.token)+'?';this.refreshVisitStatus();this.detectorState('Draft added');
-     const number=this.getVisitCount?.(),message=(number?'Dart '+number+'/3: ':'')+label(proposed.result.token)+' suggested. '+(this.canAccept()?'Keep throwing once the next dart is ready.':'Review and confirm the visit before throwing again.');
+     const number=this.getVisitCount?.(),message=(number?'Dart '+number+'/3: ':'')+label(proposed.result.token)+' suggested. '+(proposed.evidence.review?'Check the amber-marked dart when reviewing. ':'')+(this.canAccept()?'Keep throwing once the next dart is ready.':'Review and confirm the visit before throwing again.');
      this.el.camMessage.textContent=message;this.notify(label(proposed.result.token)+' · provisional score');this.onStatus?.('watch',message);if(!this.canAccept())this.reviewVisit?.();
      return
     }
    }
   }
-  this.detectorState('Needs review');this.openReview(verified,f,'change',full);if(verified.multiple)this.el.camReviewText.textContent='More than one separate change was detected. Identify the first dart, then enter any other landed darts with the manual scorer. Wait for each draft before throwing again.';
+  this.detectorState('Needs review');this.openReview(verified,f,'change',full);if(verified.kind==='uncertain')this.el.camReviewText.textContent='A compact or overlapping change is visible, but the tip is unclear. Choose the actual landed score, or No dart if nobody threw.';if(verified.multiple)this.el.camReviewText.textContent='More than one separate change was detected. Identify the first dart, then enter any other landed darts with the manual scorer. Wait for each draft before throwing again.';
  }
  openReview(candidate,f,eventType,full=null){try{
   this.frame=full||this.capture();const current=full?f:this.frameData(this.frame),miss=eventType==='miss';

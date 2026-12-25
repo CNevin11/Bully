@@ -48,3 +48,38 @@ test('visually identical overlapping dart cannot produce a new change',()=>{
  for(let x=30;x<70;x++)for(let y=48;y<50;y++)a[y*w+x]=180;
  assert.equal(findChange(a,a.slice(),w,h).kind,'none');
 });
+
+test('near-wire refinement recovers faint shaft tip without lowering the incident gate',async()=>{
+ const {estimateImpact}=await import('../src/vision.js');
+ const w=100,h=100,a=new Uint8Array(w*h).fill(120),b=a.slice();
+ for(let x=30;x<=70;x++)for(let y=50;y<52+(x>60?4:0);y++)b[y*w+x]=60;
+ for(let x=20;x<30;x++)for(let y=50;y<52;y++)b[y*w+x]=103;
+ const scoreAt=([x])=>({token:x<28?'T20':'T1',boundaryDistance:x<28?4:1});
+ const c=findChange(a,b,w,h),estimate=estimateImpact(a,b,w,h,c,scoreAt);
+ assert.equal(scoreAt(c.endpoint).token,'T1');
+ assert.equal(estimate.result.token,'T20');
+ assert.equal(estimate.threshold,15);
+ assert.equal(estimate.caution,true);
+ assert.deepEqual(estimate.alternatives,['T1','T20']);
+ const unchanged=a.slice();assert.equal(estimateImpact(a,unchanged,w,h,findChange(a,unchanged,w,h),scoreAt),null);
+});
+test('a single relaxed threshold cannot override a score, and blocked changes cannot draft',async()=>{
+ const {estimateImpact}=await import('../src/vision.js');
+ const w=100,h=100,a=new Uint8Array(w*h).fill(120),b=a.slice();
+ for(let x=30;x<=70;x++)for(let y=50;y<52+(x>60?4:0);y++)b[y*w+x]=60;
+ for(let x=20;x<30;x++)for(let y=50;y<52;y++)b[y*w+x]=106;
+ const scoreAt=([x])=>({token:x<28?'T20':'T1',boundaryDistance:1});
+ assert.equal(estimateImpact(a,b,w,h,findChange(a,b,w,h),scoreAt).result.token,'T1');
+ assert.equal(estimateImpact(a,b,w,h,{kind:'uncertain'},scoreAt),null);
+});
+test('fresh-frame majority is retained with explicit caution when the frozen frame disagrees',async()=>{
+ const {consensusImpact}=await import('../src/vision.js');
+ const observation=(token,x)=>({point:[x,0],result:{token,boundaryDistance:4},threshold:18,alternatives:[token],caution:false});
+ const a=observation('T20',10),b=observation('T20',11),c=observation('T1',12);
+ const estimate=consensusImpact([a,b,c],c);
+ assert.equal(estimate.result.token,'T20');
+ assert.deepEqual(estimate.evidence.votes,{T20:2,T1:1});
+ assert.equal(estimate.evidence.review,true);
+ assert.equal(consensusImpact([a,b,a],a).evidence.review,false);
+ assert.equal(consensusImpact([a,b,c],null),null);
+});
