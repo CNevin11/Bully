@@ -4,7 +4,7 @@ import {rgbaToGray,diff,findChange,sameChange,signature,patchDifference} from '.
 import {registerView,alignedReference} from './view-registration.js';
 import {countSamples,saveSample,exportDataset,deleteSamples} from './dataset.js';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const CAMERA_VERSION='0.1.5';
+const CAMERA_VERSION='0.1.6';
 const PROFILE_KEY='bully-camera-calibration-v1';
 const label=t=>t==='M'?'Miss (0)':t==='50'?'Bull (50)':t==='25'?'Outer bull (25)':t;
 const tokens=['M','25','50',...SECTORS.flatMap(n=>['S'+n,'D'+n,'T'+n])];

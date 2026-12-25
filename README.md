@@ -1,4 +1,4 @@
-# Bully — Darts scorer v0.1.5 (selectable camera inputs)
+# Bully — Darts scorer v0.1.6 (heatmap and match forfeits)
 
 Bully is a private-data-first, free, local steel-tip darts scorekeeper. This first development build preserves the approved green/white/red interface and replaces the simulated camera prototype with a real, experimental browser Camera Lab. **No live iPhone, camera accuracy, thermal, or offline-install claim has been verified yet.**
 

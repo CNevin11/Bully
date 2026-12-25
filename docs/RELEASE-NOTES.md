@@ -66,3 +66,8 @@ Not verified: actual rendered browser UI, iPhone Safari/home screen/permission, 
 - Switch releases the previous stream, clears the active calibration and returns to setup. Saved calibration is matched to camera identity and dimensions. Existing gameplay and records are untouched.
 - Supports iPhone-as-webcam when macOS exposes it through Continuity Camera. Same Apple Account and OS permissions are prerequisites; this is not USB screen mirroring or a network camera bridge.
 - Existing detection behavior is unchanged. Mocked device selection/lifecycle tests cover explicit iPhone inputs, listing, switching and calibration isolation; actual Continuity Camera performance and dart detection still require physical testing.
+
+# v0.1.6 — Dartboard heatmap and match forfeits
+- Stats shows confirmed scoring-segment frequencies by player and selected period, including historical visits and bust darts. Single inner/outer regions share a frequency; no exact coordinates are fabricated. Misses are shown separately.
+- Forfeit explicitly selects the forfeiting player, records match win/loss/forfeit, retains confirmed darts and actual legs, and discards unconfirmed drafts. Solo practice can end without awarding an opponent win. Undo restores the previous state.
+- Header displays the version; service worker cache version updated. Camera detection logic unchanged.

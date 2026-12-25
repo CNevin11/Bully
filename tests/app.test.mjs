@@ -136,3 +136,26 @@ test('three sequential camera proposals fill drafts, then user correction and co
  // Low certainty/per-dart review is still available; no score until user accepts.
  el.camAutoDraft.checked=false;el.camRecord.checked=false;dart(42,83,0,2,65);ticks();assert.equal(lab.mode,'review');assert.equal(state().pending.length,0);await lab.accept();assert.equal(state().pending.length,1);assert.equal(confirmedDisplay(),460);
 });
+
+test('heatmap uses confirmed scoring tokens and player/date filters; forfeit records outcome without fictional darts',()=>{
+ backing.clear();const c=env();vm.runInContext(code,c);
+ vm.runInContext(`
+ function check(ok,msg){if(!ok)throw Error(msg)}
+ const a=addProfile('Ronan'),b=addProfile('Ciaran');startMatch(501,3,[a,b]);
+ add('T20');add('S20');add('M');confirm();add('D5');add('25');add('50');confirm();add('T19');
+ const first=heatCounts(a.id),second=heatCounts(b.id);
+ check(first.total===3&&first.misses===1&&first.counts.T20===1&&first.counts.S20===1&&!first.counts.T19,'heatmap uses only confirmed visits');
+ check(second.counts.D5===1&&second.counts['25']===1&&second.counts['50']===1,'player separation and bulls');
+ check(heatPanel(a,b,false).includes('T20: 1 hits')&&heatPanel(a,b,false).includes('1 misses'),'heatmap displays scoring segment and misses');
+ const old=state.history[0].at;state.history[0].at=Date.now()-40*86400000;saveData();statRange='7';check(heatCounts(a.id).total===0,'date range filters old visit');state.history[0].at=old;saveData();statRange='all';
+ const before=JSON.stringify(state.history),remaining=state.players.map(p=>p.remaining).join(',');
+ check(finishForfeit(0),'forfeit accepted');check(state.matchOver&&state.pending.length===0&&state.outcome.winnerId===b.id,'winner set and pending cleared');
+ check(JSON.stringify(state.history)===before&&state.players.map(p=>p.remaining).join(',')===remaining&&state.players.every(p=>p.legs===0),'no invented visits, scores or legs');
+ check(matchResults(a.id).forfeits===1&&matchResults(a.id).losses===1&&matchResults(b.id).wins===1,'forfeit reflected in both player stats');
+ check($('fullHistory').innerHTML.includes('Ronan forfeited')&&$('fullHistory').innerHTML.includes('Ciaran wins'),'forfeit history label');
+ check(!finishForfeit(1),'cannot forfeit twice');undo();check(!state.matchOver&&state.pending.length===1&&matchResults(a.id).forfeits===0,'undo restores draft and removes outcome');
+ finishForfeit(0);startMatch(301,1,[a]);finishForfeit(0);check(matchResults(a.id).forfeits===2&&matchResults(a.id).losses===1,'solo end has no match loss');
+ check(db.sessions.at(-1).finished&&db.sessions.at(-1).history.length===0&&$('fullHistory').innerHTML.includes('Practice ended'),'empty forfeits retained in history');
+ `,c);
+ const restored=env();vm.runInContext(code,restored);vm.runInContext("if(!state.matchOver||state.outcome.type!=='forfeit'||db.sessions.length!==2)throw Error('forfeit did not persist')",restored);
+});
