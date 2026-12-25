@@ -190,3 +190,20 @@ test('heatmap uses confirmed scoring tokens and player/date filters; forfeit rec
  `,c);
  const restored=env();vm.runInContext(code,restored);vm.runInContext("if(!state.matchOver||state.outcome.type!=='forfeit'||db.sessions.length!==2)throw Error('forfeit did not persist')",restored);
 });
+
+test('checkout panel shows ranked complete routes and recalculates as darts arrive or are edited',()=>{
+ backing.clear();const c=env();vm.runInContext(code,c);
+ vm.runInContext(`
+ function check(ok,msg){if(!ok)throw Error(msg)}
+ startMatch(501,3,[addProfile('Ronan')]);state.players[0].remaining=141;render();
+ const html=()=>$('checkoutRoute').innerHTML;
+ check((html().match(/class="checkout-option/g)||[]).length===3,'three distinct alternatives');
+ check(html().includes('Recommended: T20, T19, D12'),'usual 141 finish first');
+ add('T20');check(html().includes('Recommended: T19, D12'),'recalculate 81 with two darts');
+ add('T19');check(html().includes('Recommended: D12'),'recalculate 24 with one dart');
+ check((html().match(/class="checkout-option/g)||[]).length===1,'no unnecessary alternatives');
+ add('D12');check($('checkoutTitle').textContent==='Checkout hit','pending finish');
+ check($('bigScore').textContent===141,'confirmed score unchanged before confirmation');
+ state.selected=1;add('S19');check(!html().includes('Recommended:'),'no available darts after edit');
+ `,c);
+});

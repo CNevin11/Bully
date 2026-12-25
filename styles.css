@@ -68,3 +68,11 @@
 /* Confirmed dart frequency and match outcomes */
 .app-version{font-variant-numeric:tabular-nums;font-weight:700}.topline-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.forfeit-btn{color:#b12738!important;border-color:#e5b6bc!important}.btn.danger{background:#b12738;color:white;border-color:#b12738}.forfeit-result{padding:10px 12px;margin-bottom:6px;background:#f5f8f5;border-radius:8px;font-size:12px;font-weight:700;color:var(--forest)}
 .heat-panel{margin-top:15px}.heat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px}.heat-player{text-align:center;min-width:0}.heat-player h3{font-size:14px;margin:8px 0}.heat-board{width:min(100%,360px);height:auto;display:block;margin:0 auto}.heat-legend{display:flex;align-items:center;justify-content:center;gap:9px;font-size:11px;color:var(--muted);margin:10px 0}.heat-legend i{width:150px;height:10px;border-radius:6px;background:linear-gradient(90deg,#d7ded8,#ffe2a0,#ffb959,#f77c47,#db413d,#a71932)}.heat-summary{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0}.heat-top{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.heat-top span{padding:5px 8px;background:#f4f6f3;border-radius:7px;font-size:11px;color:var(--forest)}.heat-top b{margin-left:4px} 
+
+/* Checkout options: stack complete routes rather than mixing their darts. */
+.checkout-route{flex-direction:column;align-items:flex-end;gap:7px;flex-wrap:nowrap}
+.checkout-option{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.checkout-pills{display:flex;gap:5px;justify-content:flex-end}
+.checkout-preferred{font-size:10px;font-weight:750;color:var(--green)}
+.checkout-option:not(.recommended) .route-pill{background:#f8faf8;border-color:#d9e5dc;color:#395f4d}
+.checkout-option:not(.recommended) .route-pill:last-child{background:#fff7f7;border-color:#ecd2d5;color:var(--red)}

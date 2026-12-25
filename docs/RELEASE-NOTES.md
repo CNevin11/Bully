@@ -82,3 +82,8 @@ Not verified: actual rendered browser UI, iPhone Safari/home screen/permission, 
 - A change explicitly rejected as not a dart is remembered for the current visit with both observed pixel appearances. When the same shadow returns or disappears, matching pixels do not trigger a new review. Unrecognized changes remain visible to the detector; accepted dart changes remove affected pixels from the nuisance model.
 - The model is local and cleared when the board is cleared, camera stops or calibration restarts. A new or sufficiently different shadow can still require review. Complete overlap cannot be resolved reliably from one camera.
 - Synthetic replay: three darts with nearby T20 tips (roughly 4–6 mm apart) and separate visible shafts yielded T20/T20/T20. Stronger silhouette overlap yielded three drafts but T20/S20/S20, correctable to 180 before confirming. Identical projected pixels yielded no second draft. These are controlled synthetic frames, not physical-camera accuracy measurements.
+
+# v0.1.9 — Ranked checkout options
+- Show up to three legal, distinct checkout routes ordered by practical target preferences; the first is labelled Recommended. 141 now recommends T20, T19, D12; alternatives include T20, T15, D18 and T19, T16, D18.
+- Recalculate for the provisional score and remaining darts after entry, correction, and undo. Direct doubles are not padded with unnecessary darts; 50 offers single-to-double routes when at least two darts remain, as well as the bull.
+- Suggestions are heuristic preferences, not player-specific probabilities. All generated routes are checked against double-out rules by exhaustive score/dart-count tests. Camera logic, player records and stats unchanged.
