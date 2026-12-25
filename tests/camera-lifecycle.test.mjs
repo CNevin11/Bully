@@ -21,3 +21,30 @@ test('assisted points require individual confirmations; corrections survive revi
  lab.nextPoint();assert.equal(lab.mode,'result');assert.ok(lab.profile.valid);
  lab.editCalibration();assert.equal(lab.mode,'mark');assert.deepEqual(lab.point,adjusted);assert.equal(lab.points.length,0);
 });
+
+
+test('explicit camera choice requests exact device ID instead of imposing rear-facing mode',async()=>{
+ const {lab,track,constraints}=labWithFeed();track.label='Ciarán’s iPhone';
+ await lab.start('iphone-continuity');
+ assert.equal(lab.mode,'live');assert.deepEqual(constraints().video.deviceId,{exact:'iphone-continuity'});assert.equal(constraints().video.facingMode,undefined);assert.equal(constraints().audio,false);
+ assert.match(lab.el.camMeta.textContent,/iPhone/);assert.equal(lab.device.deviceId,'iphone-continuity');lab.stop();
+});
+
+test('camera list includes distinct video inputs only, escapes labels and retains selected device',async()=>{
+ const {lab}=labWithFeed();Object.assign(lab.el,{camSource:{value:'iphone'},camRefresh:{},camSwitch:{},camSourceHint:{}});
+ navigator.mediaDevices.enumerateDevices=async()=>[{kind:'audioinput',deviceId:'mic',label:'Microphone'},{kind:'videoinput',deviceId:'mac',label:'FaceTime Camera'},{kind:'videoinput',deviceId:'iphone',label:'iPhone <Rear>'},{kind:'videoinput',deviceId:'iphone',label:'iPhone <Rear>'},{kind:'videoinput',deviceId:'',label:''}];
+ await lab.refreshCameraSources();assert.match(lab.el.camSource.innerHTML,/FaceTime Camera/);assert.doesNotMatch(lab.el.camSource.innerHTML,/Microphone|<Rear>/);assert.match(lab.el.camSource.innerHTML,/iPhone &lt;Rear&gt;/);assert.equal(lab.el.camSource.value,'iphone');
+ assert.equal((lab.el.camSource.innerHTML.match(/value="iphone"/g)||[]).length,1);assert.equal(lab.el.camSwitch.hidden,true);
+});
+
+test('switching releases old camera and clears live geometry before requesting selected device',async()=>{
+ const {lab,track}=labWithFeed();await lab.start('mac');lab.profile={valid:true};lab.referenceFrame={};lab.baseline=new Uint8Array(10);lab.el.camSource={value:'iphone'};
+ let next;lab.start=async id=>{next=id;assert.equal(lab.stream,null);assert.equal(lab.profile,null);assert.equal(lab.referenceFrame,null);assert.equal(lab.baseline,null);assert.equal(track.stopped,true)};
+ await lab.switchCamera();assert.equal(next,'iphone');
+});
+
+test('saved calibration is tied to selected camera as well as resolution',async()=>{
+ const {LANDMARKS}=await import('../src/geometry.js');const {lab}=labWithFeed();const profile={valid:true,width:1920,height:1080,points:LANDMARKS.map(p=>p.point),device:'FaceTime Camera',deviceId:'mac'};
+ const original=globalThis.localStorage;Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>JSON.stringify(profile)}});
+ try{lab.device={label:'iPhone',deviceId:'iphone'};assert.equal(CameraLab.prototype.readProfile.call(lab),null);lab.device={label:'FaceTime Camera',deviceId:'mac'};assert.deepEqual(CameraLab.prototype.readProfile.call(lab),profile);lab.video.videoWidth=1080;assert.equal(CameraLab.prototype.readProfile.call(lab),null)}finally{Object.defineProperty(globalThis,'localStorage',{configurable:true,value:original})}
+});

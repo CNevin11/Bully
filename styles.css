@@ -26,6 +26,11 @@
 
 /* Live camera lab — video and frozen image are never cropped, mirrored or stretched. */
 .camera-lab{scroll-margin-top:12px}
+ .cam-source{margin:12px 0;display:grid;gap:8px}
+.cam-source>label{font-size:12px;font-weight:750;color:var(--forest)}
+.cam-source select{width:100%;min-height:44px;background:white;border:1px solid var(--line);border-radius:10px;padding:9px;color:var(--forest);font-size:14px;font-weight:650}
+.cam-source-actions{display:flex;flex-wrap:wrap;gap:8px}.cam-source-actions .btn{flex:1;min-width:130px}
+.cam-source-hint{font-size:11px;line-height:1.45;color:var(--muted);margin:0}
 .cam-stage{background:#10241a;border-radius:14px;overflow:hidden;position:relative;margin:12px 0;display:grid;place-items:center}
 .cam-stage video,.cam-stage canvas{display:block;width:100%;height:auto;object-fit:contain;background:#10241a}
 .cam-stage canvas{touch-action:manipulation;cursor:crosshair}

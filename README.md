@@ -1,6 +1,16 @@
-# Bully — Darts scorer v0.1.4 (two-view scoring and direct live verification release)
+# Bully — Darts scorer v0.1.5 (selectable camera inputs)
 
 Bully is a private-data-first, free, local steel-tip darts scorekeeper. This first development build preserves the approved green/white/red interface and replaces the simulated camera prototype with a real, experimental browser Camera Lab. **No live iPhone, camera accuracy, thermal, or offline-install claim has been verified yet.**
+
+## Mac + iPhone camera setup
+
+- Enable Continuity Camera on the iPhone in Settings → General → AirPlay & Continuity. Mac and iPhone must share the same Apple Account and have Wi-Fi/Bluetooth on. The rear camera should be safely mounted, landscape, with the board fully visible. USB or wireless is supported by macOS.
+- Quit apps using the phone camera, including QuickTime and Safari camera capture on the iPhone. Lock the phone and select it via the Mac browser. If available, turn off Center Stage, Portrait, and other dynamic video effects for fixed geometry.
+- On the Mac, open Bully over HTTPS, then Open camera. Select the iPhone under Camera source. If names are hidden, start Automatic, grant camera permission, refresh cameras, choose the iPhone, and click Switch camera. The metadata confirms the actual stream label and dimensions.
+- Do not confuse ordinary USB screen mirroring with an exposed webcam. If Continuity Camera is unavailable (including different Apple Accounts), Bully cannot manufacture a webcam device; a separate phone-as-camera streaming implementation would be needed.
+- Camera access and stored calibration are local. Switching releases the previous stream and requires verifying/calibrating the new view. Existing confirmed scores and player records are not changed.
+- Apple setup details: https://support.apple.com/en-gb/guide/mac-help/mchl77879b8a/mac.
+
 
 ## Quick start
 
@@ -14,7 +24,7 @@ Bully is a private-data-first, free, local steel-tip darts scorekeeper. This fir
 
 - Manual 301/501/701, solo/two-player, double-out, confirmed visits, bust/checkout, legs, undo/correction.
 - Saved player profiles, match history, comparison and per-player trend graphs, average, highest score, highest checkout, 180s, 100+ visits, legs won; local backup/import.
-- Actual rear camera request, real stream resolution, explicit start/stop, foreground-only lifecycle. Startup reveals the live feed, waits for four fresh stable frames, matches distributed wire patches despite exposure changes, corrects a small consistent translation and captures a new empty-board baseline. If matching fails, the confirmed calibration is retained and a transparent live overlay is presented. If the user verifies that the overlay is aligned and the board is empty, one confirmation captures that live frame directly as the reference and starts scoring without repeating automatic alignment. Preview-only status is separate from active scoring.
+- Select any browser-exposed video input (automatic selection prefers the rear camera by default); refresh the list after granting permission and explicitly switch without changing the confirmed score. Calibrate each camera/view separately. Real stream resolution, explicit start/stop, foreground-only lifecycle. Startup reveals the live feed, waits for four fresh stable frames, matches distributed wire patches despite exposure changes, corrects a small consistent translation and captures a new empty-board baseline. If matching fails, the confirmed calibration is retained and a transparent live overlay is presented. If the user verifies that the overlay is aligned and the board is empty, one confirmation captures that live frame directly as the reference and starts scoring without repeating automatic alignment. Preview-only status is separate from active scoring.
 - Assisted calibration: local red/green ring recognition proposes twelve named points; verify the 20 marker, rotate labels if necessary, then individually confirm or drag/nudge each point. Manual fallback remains available. Failed geometry can be edited without recapturing.
 - Frozen-image calibration: eight fit points, four held-out check points (must be inspected against real wires, because auto-proposals are correlated), magnifier/nudge, projective overlay, fit residual and projected diameter gates; verify saved setups with four fresh checks.
 - Local change-component detection with two-frame persistence. Experimental auto-fill of provisional dart scores (default); less confident or multiple changes require individual review. The confirmed score remains unchanged until the human reviews and confirms the visit. The user-facing camera panel displays the approved empty-board image: the live video continues rendering behind it for on-device analysis. The empty reference stays fixed; the comparison baseline advances only after a draft is accepted or manually reviewed, preventing repeated counts. Live preview can be enabled for diagnostics.

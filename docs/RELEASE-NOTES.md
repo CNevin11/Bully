@@ -60,3 +60,9 @@ Not verified: actual rendered browser UI, iPhone Safari/home screen/permission, 
 - The immutable approved reference supports geometry and empty-board checks. The change baseline advances after each accepted draft to avoid counting the same landed dart again; estimated scores remain editable and never deduct from confirmed remaining until visit confirmation.
 - If a stable view becomes unreliable during play and the resolution is unchanged, the previous geometry can be re-verified via **Verify live overlay** without repeating the entire calibration. Finish any existing visit manually and remove darts before recovery. A frame-stall message asks the user to enable live preview for diagnosis.
 - Test harness simulated failed automatic check, explicit live verification, and sequential S20, S6 and S3 proposals with unchanged reference and no duplicate counts. Actual iPhone camera rendering and detection remain to be verified; do not interpret simulated coverage as real-world accuracy.
+
+# v0.1.5 — Camera selection (Mac + iPhone webcam)
+- Select any browser-exposed video input; automatic still prefers the rear-facing camera on mobile. Refresh after permissions or connection changes. Exact selection does not impose a facing-mode constraint.
+- Switch releases the previous stream, clears the active calibration and returns to setup. Saved calibration is matched to camera identity and dimensions. Existing gameplay and records are untouched.
+- Supports iPhone-as-webcam when macOS exposes it through Continuity Camera. Same Apple Account and OS permissions are prerequisites; this is not USB screen mirroring or a network camera bridge.
+- Existing detection behavior is unchanged. Mocked device selection/lifecycle tests cover explicit iPhone inputs, listing, switching and calibration isolation; actual Continuity Camera performance and dart detection still require physical testing.
