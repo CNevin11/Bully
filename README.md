@@ -1,4 +1,4 @@
-# Bully — Darts scorer v0.1.11 (camera tip refinement and review flags)
+# Bully — Darts scorer v0.1.12 (dedicated practice mode)
 
 Bully is a private-data-first, free, local steel-tip darts scorekeeper. This first development build preserves the approved green/white/red interface and replaces the simulated camera prototype with a real, experimental browser Camera Lab. **No live iPhone, camera accuracy, thermal, or offline-install claim has been verified yet.**
 
@@ -22,7 +22,7 @@ Bully is a private-data-first, free, local steel-tip darts scorekeeper. This fir
 
 ## Features
 
-- Manual 301/501/701, solo/two-player, double-out, confirmed visits, bust/checkout, legs, undo/correction.
+- Manual or camera-assisted 301/501/701, double-out, confirmed visits, bust/checkout, legs, undo/correction. Dedicated Practice button prompts for a saved or new player and permits unlimited legs; ending practice saves confirmed visits without recording a competitive win, loss or forfeit.
 - Saved player profiles, match history, comparison and per-player trend graphs, average, highest score, highest checkout, 180s, 100+ visits, legs won; local backup/import.
 - Select any browser-exposed video input (automatic selection prefers the rear camera by default); refresh the list after granting permission and explicitly switch without changing the confirmed score. Calibrate each camera/view separately. Real stream resolution, explicit start/stop, foreground-only lifecycle. Startup reveals the live feed, waits for four fresh stable frames, matches distributed wire patches despite exposure changes, corrects a small consistent translation and captures a new empty-board baseline. If matching fails, the confirmed calibration is retained and a transparent live overlay is presented. If the user verifies that the overlay is aligned and the board is empty, one confirmation captures that live frame directly as the reference and starts scoring without repeating automatic alignment. Preview-only status is separate from active scoring.
 - Assisted calibration: local red/green ring recognition proposes twelve named points; verify the 20 marker, rotate labels if necessary, then individually confirm or drag/nudge each point. Manual fallback remains available. Failed geometry can be edited without recapturing.

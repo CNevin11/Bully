@@ -121,3 +121,6 @@
 :root[data-theme="dark"] .update-notice{background:#1e422e;color:var(--positive)}
 
 .slot .source.caution{background:#e8a52e;box-shadow:0 0 0 2px #e8a52e44}
+
+/* Give all three match actions room on narrow phone screens. */
+@media(max-width:520px){#playTab>.topline{align-items:stretch;flex-direction:column;gap:10px}#playTab .topline-actions{justify-content:flex-start}#playTab .topline-actions .btn{flex:1;white-space:nowrap}#playTab .topline-actions .btn[hidden]{display:none}}

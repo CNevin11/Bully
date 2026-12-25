@@ -185,10 +185,10 @@ test('heatmap uses confirmed scoring tokens and player/date filters; forfeit rec
  check(matchResults(a.id).forfeits===1&&matchResults(a.id).losses===1&&matchResults(b.id).wins===1,'forfeit reflected in both player stats');
  check($('fullHistory').innerHTML.includes('Ronan forfeited')&&$('fullHistory').innerHTML.includes('Ciaran wins'),'forfeit history label');
  check(!finishForfeit(1),'cannot forfeit twice');undo();check(!state.matchOver&&state.pending.length===1&&matchResults(a.id).forfeits===0,'undo restores draft and removes outcome');
- finishForfeit(0);startMatch(301,1,[a]);finishForfeit(0);check(matchResults(a.id).forfeits===2&&matchResults(a.id).losses===1,'solo end has no match loss');
+ finishForfeit(0);startMatch(301,1,[a]);finishPractice();check(matchResults(a.id).forfeits===1&&matchResults(a.id).losses===1,'solo end changes neither losses nor forfeits');
  check(db.sessions.at(-1).finished&&db.sessions.at(-1).history.length===0&&$('fullHistory').innerHTML.includes('Practice ended'),'empty forfeits retained in history');
  `,c);
- const restored=env();vm.runInContext(code,restored);vm.runInContext("if(!state.matchOver||state.outcome.type!=='forfeit'||db.sessions.length!==2)throw Error('forfeit did not persist')",restored);
+ const restored=env();vm.runInContext(code,restored);vm.runInContext("if(!state.matchOver||state.outcome.type!=='practice-ended'||db.sessions.length!==2)throw Error('forfeit did not persist')",restored);
 });
 
 test('checkout panel shows ranked complete routes and recalculates as darts arrive or are edited',()=>{
@@ -223,5 +223,46 @@ test('theme preference persists independently from player data and restores on r
  if(document.documentElement.dataset.theme!=='dark'||$('themeToggle')['aria-pressed']!=='true')throw Error('restore');
  $('themeToggle').events.click();
  if(document.documentElement.dataset.theme!=='light'||$('themeToggle')['aria-pressed']!=='false')throw Error('light state');
+ `,d);
+});
+
+test('dedicated practice requires a player, allows unlimited checkouts and saves without competitive outcomes',()=>{
+ backing.clear();const c=env();vm.runInContext(code,c);
+ vm.runInContext(`
+ function check(ok,msg){if(!ok)throw Error(msg)}
+ const a=addProfile('Ronan'),b=addProfile('Ciaran');
+ $('practiceBtn').events.click();
+ check($('modalRoot').innerHTML.includes('Who is playing?')&&!$('modalRoot').innerHTML.includes('Player 2')&&!$('modalRoot').innerHTML.includes('Best of legs'),'dedicated solo setup');
+ check($('profile0').value==='','no automatically selected player');
+ $('startScore').value='301';
+ $('newForm').events.submit({preventDefault(){}});
+ check(state.demo,'no unnamed practice begins');
+ $('profile0').value=b.id;
+ $('newForm').events.submit({preventDefault(){}});
+ check(state.practice&&state.players.length===1&&state.players[0].id===b.id&&state.best===null,'named practice starts');
+ check($('playTitle').textContent==='Practice mode'&&$('forfeitBtn').textContent==='End practice','practice layout');
+ check(receiveCameraDart('T20',[0,0]),'camera draft supported');
+ add('T20');add('T20');confirm();
+ check(state.players[0].remaining===121&&state.active===0,'same active player after visit');
+ add('T20');add('T11');add('D14');confirm();
+ check(state.legFinished&&!state.matchOver&&state.players[0].legs===1,'checkout completes leg not session');
+ nextLeg();check(state.leg===2&&state.players[0].remaining===301,'next practice leg resets score');
+ for(let i=0;i<3;i++){add('T20');add('T20');add('T20');confirm();add('T20');add('T11');add('D14');confirm();check(state.legFinished&&!state.matchOver,'unlimited practice');nextLeg()}
+ add('S1');$('forfeitBtn').events.click();
+ check($('modalRoot').innerHTML.includes('Ciaran')&&!$('modalRoot').innerHTML.includes('Forfeiting player'),'end practice confirmation');
+ $('endPracticeConfirm').events.click();
+ check(state.matchOver&&state.outcome.type==='practice-ended'&&state.pending.length===0,'end session cleanly');
+ check(profileDays(b.id)[0].maxes===4&&profileDays(b.id)[0].checkout===121&&profileDays(b.id)[0].legs===4,'practice scoring stats');
+ check(profileDays(a.id).length===0&&heatCounts(a.id).total===0&&heatCounts(b.id).total===24,'player stats and heatmap isolation');
+ check(matchResults(b.id).wins===0&&matchResults(b.id).losses===0&&matchResults(b.id).forfeits===0,'not a competitive outcome');
+ check($('fullHistory').innerHTML.includes('Practice ended')&&$('fullHistory').innerHTML.includes('Practice · 301'),'history distinguishes practice');
+ `,c);
+ const d=env();vm.runInContext(code,d);
+ vm.runInContext(`
+ if(!state.practice||!state.matchOver||state.outcome.type!=='practice-ended'||state.players[0].legs!==4)throw Error('practice reload');
+ $('practiceBtn').events.click();$('profile0').value='__new__';$('profile0').events.change();$('name0').value='Guest';$('startScore').value='701';$('newForm').events.submit({preventDefault(){}});
+ if(state.players[0].name!=='Guest'||state.game!==701||db.profiles.length!==3)throw Error('new practice profile');
+ $('newGameBtn').events.click();$('profile0').value=db.profiles[0].id;$('profile1').value=db.profiles[1].id;$('startScore').value='501';$('bestOf').value='3';$('newForm').events.submit({preventDefault(){}});
+ if(state.practice||state.players.length!==2||state.best!==3)throw Error('competitive mode regression');
  `,d);
 });
