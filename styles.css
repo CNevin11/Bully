@@ -124,3 +124,5 @@
 
 /* Give all three match actions room on narrow phone screens. */
 @media(max-width:520px){#playTab>.topline{align-items:stretch;flex-direction:column;gap:10px}#playTab .topline-actions{justify-content:flex-start}#playTab .topline-actions .btn{flex:1;white-space:nowrap}#playTab .topline-actions .btn[hidden]{display:none}}
+.cam-engine{display:grid;gap:6px;margin:12px 0;font-size:13px;font-weight:700;color:var(--ink)}
+.cam-engine select{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);color:var(--ink);font:inherit}

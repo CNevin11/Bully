@@ -23,6 +23,19 @@ export function sameChange(a,b){
  return Math.min(direct,swapped)<=8&&Math.abs(a.componentPixels-b.componentPixels)<=Math.max(12,a.componentPixels*.5);
 }
 
+// A faint, coherent shaft may fall entirely below contrast 18. Only admit
+// that fallback if two lower thresholds describe the same isolated, elongated
+// change. The fresh-frame gate and the human visit confirmation still apply.
+export function findDartChange(a,b,w,h){
+ const primary=findChange(a,b,w,h);
+ if(primary.kind!=='none')return primary;
+ const faint=findChange(a,b,w,h,15);
+ if(faint.kind!=='candidate'||faint.multiple||faint.span<12||faint.componentPixels<16||faint.fraction>.012)return primary;
+ const relaxed=findChange(a,b,w,h,12);
+ if(relaxed.kind!=='candidate'||relaxed.multiple||!sameChange(faint,relaxed))return primary;
+ return {...faint,lowContrast:true};
+}
+
 // One per-visit model of explicitly rejected visual changes. Pixels retain the
 // two observed appearances (e.g. shadow on/off), not an unconditional mask.
 // Anything inconsistent with both appearances remains available to detection.
@@ -38,7 +51,7 @@ export function rejectedReference(base,frame,model){
   const other=clipByte(base[i]+(da<=db?b-a:a-b));
   const current=frame[i]-offset;
   // Suppress only a known return/toggle, never an arbitrary difference.
-  if(Math.abs(current-other)<=10&&Math.abs(current-base[i])>18){reference??=base.slice();reference[i]=other}
+  if(Math.abs(current-other)<=10&&Math.abs(current-base[i])>12){reference??=base.slice();reference[i]=other}
  }
  return reference||base;
 }
@@ -47,7 +60,7 @@ export function rememberRejected(base,frame,prior){
  const ref=rejectedReference(base,frame,prior),n=base.length;
  const model=prior?.anchor.length===n?prior:{anchor:base.slice(),mask:new Uint8Array(n),before:new Uint8Array(n),after:new Uint8Array(n)};
  const baseOffset=diff(model.anchor,base).offset,offset=diff(base,frame).offset;
- for(let i=0;i<n;i++)if(Math.abs(frame[i]-ref[i]-offset)>18){model.mask[i]=1;model.before[i]=clipByte(ref[i]-baseOffset);model.after[i]=clipByte(frame[i]-offset-baseOffset)}
+ for(let i=0;i<n;i++)if(Math.abs(frame[i]-ref[i]-offset)>12){model.mask[i]=1;model.before[i]=clipByte(ref[i]-baseOffset);model.after[i]=clipByte(frame[i]-offset-baseOffset)}
  return model;
 }
 export function forgetAcceptedChange(base,frame,model){
@@ -55,7 +68,7 @@ export function forgetAcceptedChange(base,frame,model){
  const ref=rejectedReference(base,frame,model),offset=diff(base,frame).offset;
  // Do not retain a rejected appearance for a pixel subsequently changed by an
  // accepted dart. Other rejected areas can still return without new prompts.
- for(let i=0;i<base.length;i++)if(model.mask[i]&&Math.abs(frame[i]-ref[i]-offset)>18)model.mask[i]=0;
+ for(let i=0;i<base.length;i++)if(model.mask[i]&&Math.abs(frame[i]-ref[i]-offset)>12)model.mask[i]=0;
 }
 
 // Refine a plausible dart near a wire at two independent contrast settings.
@@ -89,8 +102,8 @@ export function estimateImpact(base,frame,w,h,candidate,scoreAt){
  const agree=refined.length===2&&refined[0].result.token===refined[1].result.token&&distance(refined[0].point,refined[1].point)<=5;
  const useRefined=agree&&refined.every(r=>r.extension>=2)&&refined[1].result.token!==primary.result.token;
  const chosen=useRefined?refined[1]:primary;
- return {...chosen,threshold:useRefined?15:18,alternatives:[...new Set(alternatives)],
-  caution:chosen.result.boundaryDistance<=2.5||alternatives.some(t=>t!==chosen.result.token)||candidate.ambiguous};
+ return {...chosen,threshold:useRefined||candidate.lowContrast?15:18,alternatives:[...new Set(alternatives)],
+  caution:!!candidate.lowContrast||chosen.result.boundaryDistance<=2.5||alternatives.some(t=>t!==chosen.result.token)||candidate.ambiguous};
 }
 // Vote only across fresh frames; a frozen re-check is corroboration, not a vote.
 export function consensusImpact(observations,verified){

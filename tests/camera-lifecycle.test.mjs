@@ -72,3 +72,19 @@ test('off-board camera endpoint cannot preselect a miss, even via a board tap or
  lab.openReview({kind:'candidate',endpoint:[0,0],alternative:project(profile.inverse,polar(50,0))},f,'change',full);assert.equal(lab.pending.token,'S20');await lab.reject();
  lab.reviewMiss();assert.equal(lab.pending.token,'M');assert.equal(lab.el.camAccept.disabled,false);lab.pointAt({clientX:960,clientY:540});assert.equal(lab.pending.token,'M');await lab.accept();assert.deepEqual(drafts,[['M',null]]);assert.equal(lab.mode,'watch');
 });
+
+test('a fresh match with an active camera automatically resumes only after a sustained clear board',()=>{
+ const w=100,h=100,empty=new Uint8Array(w*h).fill(120);let gray=empty.slice(),allowed=true,events=0;
+ const full=()=>({width:w,height:h,gray:gray.slice()});
+ const lab=Object.create(CameraLab.prototype);
+ const el=Object.fromEntries(['camMessage','camDetector','camChange','camFps','camResume','camLastDraft','camDraftCount','camReviewVisit'].map(k=>[k,{}]));
+ Object.assign(lab,{mode:'watch',stream:{},timer:1,profile:{width:w,height:h,valid:true},video:{readyState:4,videoWidth:w,videoHeight:h,currentTime:0},empty,baseline:empty,previous:empty,stable:0,driftFrames:0,lastVideoTime:-1,el,referenceSignature:[],getSignature:()=>[],frameData:f=>({gray:f?.gray||gray.slice(),w,h}),capture:full,crop:f=>f,canAccept:()=>allowed,getVisitCount:()=>0,notify(){},setMode(mode,msg){this.mode=mode;el.camMessage.textContent=msg},handleStableChange(){events++;this.baseline=gray.slice()},pause(m){throw Error(m)}});
+ const ticks=n=>{for(let i=0;i<n;i++){lab.video.currentTime+=.2;lab.tick()}};
+ const dart=()=>{for(let x=25;x<55;x++)for(let y=40;y<42;y++)gray[y*w+x]=104};
+ dart();lab.onNewMatch();assert.equal(lab.mode,'clear');
+ ticks(30);assert.equal(lab.mode,'clear','faint landed dart prevents automatic rearm');assert.equal(events,0);
+ gray=empty.slice();allowed=false;ticks(20);assert.equal(lab.mode,'clear','finished leg cannot rearm');
+ allowed=true;lab.onNewMatch();ticks(20);assert.equal(lab.mode,'watch','empty camera auto-rearms for new session');assert.equal(events,0);
+ dart();ticks(10);assert.equal(events,1,'first faint dart detected after rearm');
+ ticks(15);assert.equal(events,1,'stationary dart never counts twice');
+});

@@ -48,3 +48,70 @@ export function alignedReference(a,b,w,h,dx,dy){
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x-dx,v=y-dy;if(u>=0&&v>=0&&u<w&&v<h)gray[y*w+x]=Math.max(0,Math.min(255,Math.round(a[v*w+u]*gain+offset)))}
  return{gray,gain,offset};
 }
+
+// Continuous registration against an immutable empty-board image. Cache the
+// landmark templates; search the last known neighbourhood before a wider
+// search. All output coordinates remain in the approved calibration frame.
+export class LiveRegistration {
+ constructor(gray,w,h,anchors){
+  this.reference=gray.slice();this.w=w;this.h=h;this.radius=5;
+  this.templates=templates(gray,w,h,anchors,this.radius);this.dx=0;this.dy=0;
+ }
+ fit(gray){
+  const {w,h,radius:r,templates:ts}=this;
+  if(gray.length!==w*h)throw Error('Frame dimensions changed');
+  if(ts.length<8)return {ok:false,reason:'Not enough visible wire detail',anchors:ts.length};
+  const search=(cx,cy,range)=>{
+   let best=null;
+   for(let dy=Math.max(-10,cy-range);dy<=Math.min(10,cy+range);dy++)
+    for(let dx=Math.max(-10,cx-range);dx<=Math.min(10,cx+range);dx++){
+     const scores=ts.map(t=>similarity(t,gray,w,h,dx,dy,r)).filter(v=>v!==null);
+     if(scores.length<Math.max(8,ts.length*.7))continue;
+     const quality=median(scores),support=scores.filter(v=>v>=.65).length/ts.length;
+     const score=.75*quality+.25*support-.0001*Math.hypot(dx-this.dx,dy-this.dy);
+     if(!best||score>best.score)best={dx,dy,quality,support,score};
+    }
+   return best;
+  };
+  const good=m=>m&&m.quality>=.73&&m.support>=.64;
+  let match=search(this.dx,this.dy,2);
+  if(!good(match))match=search(0,0,10);
+  if(!good(match))return {...match,ok:false,reason:'Board detail temporarily obscured or changed'};
+  if(Math.abs(match.dx)>=10||Math.abs(match.dy)>=10)return {...match,ok:false,moved:true,reason:'Board movement outside correction range'};
+  this.dx=match.dx;this.dy=match.dy;
+  return {...match,ok:true};
+ }
+ normalize(gray,match){
+  const {w,h,reference}=this,{dx,dy}=match;
+  // Align incoming image to the fixed coordinate system, never the reverse.
+  const aligned=new Uint8Array(gray.length);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const u=x+dx,v=y+dy;aligned[y*w+x]=u>=0&&u<w&&v>=0&&v<h?gray[v*w+u]:reference[y*w+x];
+  }
+  // Robust affine photometric fit. Fit on distributed board pixels, trim
+  // residual outliers (new darts, shadows, occlusions) then refit.
+  const pairs=[];
+  for(let y=12;y<h-12;y+=7)for(let x=12;x<w-12;x+=7){
+   const i=y*w+x,a=reference[i],b=aligned[i];if(a>8&&a<247&&b>8&&b<247)pairs.push([a,b]);
+  }
+  function fit(p){
+   let n=p.length,sx=0,sy=0,sxx=0,sxy=0;
+   for(const [a,b] of p){sx+=a;sy+=b;sxx+=a*a;sxy+=a*b;}
+   const variance=n*sxx-sx*sx;
+   if(n<40||variance/n/n<100)return {gain:1,offset:n?median(p.map(([a,b])=>b-a)):0};
+   const gain=Math.max(.5,Math.min(2,(n*sxy-sx*sy)/variance));
+   return {gain,offset:(sy-gain*sx)/n};
+  }
+  let light=fit(pairs);
+  const good=pairs.filter(([a,b])=>Math.abs(b-a*light.gain-light.offset)<20);
+  if(good.length>=pairs.length*.55)light=fit(good);
+  if(Math.abs(light.gain-1)<.015&&Math.abs(light.offset)<2)return {...match,gray:aligned,...light};
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=y*w+x,u=x+dx,v=y+dy;
+   if(u<0||v<0||u>=w||v>=h)continue;
+   aligned[i]=Math.max(0,Math.min(255,Math.round((aligned[i]-light.offset)/light.gain)));
+  }
+  return {...match,gray:aligned,...light};
+ }
+ process(gray){const match=this.fit(gray);return match.ok?this.normalize(gray,match):match;}
+}

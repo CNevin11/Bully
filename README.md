@@ -1,6 +1,18 @@
-# Bully — Darts scorer v0.1.12 (dedicated practice mode)
+# Bully — Darts scorer v0.1.14 (learned dart-tip detection)
 
 Bully is a private-data-first, free, local steel-tip darts scorekeeper. This first development build preserves the approved green/white/red interface and replaces the simulated camera prototype with a real, experimental browser Camera Lab. **No live iPhone, camera accuracy, thermal, or offline-install claim has been verified yet.**
+
+## New in v0.1.14 — AI camera detection
+
+The default camera engine uses the unmodified InstaDarts 960-pixel trained TFLite keypoint model (AGPL-3.0-only) through the local LiteRT.js runtime. Bully's code and model distribution are now AGPL-3.0-only, with public source available in the GitHub repository. The LiteRT runtime remains Apache-2.0; see its notices. No Winmau code is used.
+
+1. Upload all release files and folders, including `models/` and `vendor/litert/`, to the existing Pages source. Do not upload personal images or backups. Check *both* displayed versions are v0.1.14.
+2. Select **AI dart-tip detection (recommended)** in the camera panel. Start camera, calibrate an empty board, verify the overlay, and click Start watching.
+3. First use downloads the local model and WASM runtime. Wait for **AI ready**. Throw one dart, wait for its provisional score, then throw again. Confirm the current visit to deduct the points. A missed dart must still be entered manually.
+4. Remove darts after confirmation; valid empty-board predictions rearm the visit. If the engine is unavailable, select **Stabilised visual detection (fallback)** and verify the empty board again.
+5. In Camera diagnostics, Board alignment now reports learned board landmarks, Change area reports tip count for AI, and Frame processing reports actual AI latency and backend. AI does not upload camera images.
+
+Known limitations: the model can miss closely overlapping or obscured tips and incorrectly score hits close to wires. CPU/WASM may be noticeably slower than a native app. Two fresh consistent predictions are needed; do not throw before the draft appears. A real iPhone test remains required. The fallback uses fixed-landmark registration, bounded translation, exposure normalization and an incremental baseline. It no longer permanently pauses just because brightness changes.
 
 ## Mac + iPhone camera setup
 

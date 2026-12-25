@@ -83,3 +83,20 @@ test('fresh-frame majority is retained with explicit caution when the frozen fra
  assert.equal(consensusImpact([a,b,a],a).evidence.review,false);
  assert.equal(consensusImpact([a,b,c],null),null);
 });
+
+test('low contrast fallback requires two thresholds, an isolated shaft and a nonzero visible change',async()=>{
+ const {findDartChange,estimateImpact,rejectedReference,rememberRejected}=await import('../src/vision.js');
+ const w=150,h=150,a=new Uint8Array(w*h).fill(120),b=a.slice();
+ for(let x=40;x<80;x++)for(let y=60;y<62+(x>73?2:0);y++)b[y*w+x]=104;
+ assert.equal(findChange(a,b,w,h).kind,'none');
+ const c=findDartChange(a,b,w,h);assert.equal(c.kind,'candidate');assert.equal(c.lowContrast,true);
+ const e=estimateImpact(a,b,w,h,c,()=>({token:'S20',boundaryDistance:12}));assert.equal(e.caution,true);assert.equal(e.threshold,15);
+ assert.equal(findDartChange(a,a,w,h).kind,'none');
+ const compact=a.slice();for(let x=60;x<74;x++)for(let y=60;y<74;y++)compact[y*w+x]=104;
+ assert.equal(findDartChange(a,compact,w,h).kind,'none');
+ const noise=a.slice();for(let x=10;x<140;x+=13)for(let y=10;y<140;y+=13)noise[y*w+x]=104;
+ assert.equal(findDartChange(a,noise,w,h).kind,'none');
+ const model=rememberRejected(a,b);
+ assert.equal(findDartChange(rejectedReference(b,a,model),a,w,h).kind,'none');
+ assert.equal(findDartChange(rejectedReference(a,b,model),b,w,h).kind,'none');
+});

@@ -106,3 +106,19 @@ Not verified: actual rendered browser UI, iPhone Safari/home screen/permission, 
 - Solo players retain the same turn after confirmation and can complete unlimited double-out legs; Start next leg resets their remaining score. End practice saves confirmed visits and completed legs, discards unconfirmed drafts and does not add a competitive win, loss or forfeit.
 - Existing player profiles, scoring stats, trend charts and heatmaps include confirmed practice visits, with practice identified in history. Legs completed includes both practice checkouts and match legs won; match win/loss statistics remain competitive. Existing stored sessions and outcomes are retained.
 - Camera detection and manual scoring remain available. The new flow and reload persistence are covered by automated tests; physical phone layout/camera behavior still needs a device check.
+
+# v0.1.13 — Camera rearming and faint-dart recovery
+- Active cameras now resume automatically after eight consecutive stable, empty-board checks when a new visit is available. Retain the manual Resume button; a stuck clear-board gate can be recovered by explicitly checking the empty live overlay without repeating the twelve calibration points.
+- If the primary contrast gate sees nothing, two lower-threshold checks may recognize a consistent isolated elongated change. These candidates are flagged for human review in the provisional visit. Still require three fresh observations and frozen revalidation; no automatic miss.
+- Display camera detector status directly on the match screen and frame-motion/wire-drift measurements in diagnostics. A feed that has no usable frames reports that state rather than silently waiting.
+- The original report did not include actual camera diagnostics, so the physical cause is not confirmed. Synthetic tests verify rearming, faint shaft detection, rejected noise, no inactivity events and no duplicate drafts. Retest on the actual camera.
+
+# v0.1.14 — Learned tip detection, independent fallback registration
+
+- Local pretrained InstaDarts 960 model, AGPL-3.0-only. The user agreed to AGPL-compatible distribution; the complete Bully source and licence are provided. LiteRT.js 2.5.3 bundled runtime under Apache-2.0. The model weights are unmodified.
+- AI camera engine decodes learned wire landmarks and individual dart tips, validates the learned geometry against the manually approved calibration, projects tips through board geometry, tracks one observation per landed tip, and adds only a provisional dart after two consistent predictions. No inactivity-based miss or automatic visit deduction.
+- Motion gate limits idle inference but periodic health inference remains active. WebGPU attempted where supported, WASM fallback on failure. Human controls remain available.
+- Classic engine now performs continuous landmark registration and photometric correction. Brief obstruction automatically recovers; large verified shifts still require rechecking.
+- Browser smoke test: local headless Chromium CPU/WASM executed the shipped model on a frame from the previously supplied video. It returned two dart-tip points and board landmarks; initial inference approximately 1.38 seconds on the test machine. Native LiteRT test ran on 10 sampled images; not all physical tips were detected, some scores were incorrect and off-board false tips occurred. No live accuracy or iPhone latency claim. Source video and its frames are NOT distributed.
+- Regression coverage includes synthetic output decoding, board geometry, repeated tips, three close T20s, transient events, asynchronous cancellation, and camera-to-draft confirmation. This is not a real-world accuracy benchmark.
+- Repeat browser CPU/WASM benchmark on the same frame: 881 ms first inference, then 330 and 291 ms warmed (includes preprocessing/readback); measured in test browser only, not iPhone. Two model observations plus sampling are needed before a draft.

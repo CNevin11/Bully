@@ -60,3 +60,10 @@ If A–D pass, try two or three safe modestly different angles (e.g. ~15–25°,
 - A screenshot of the alignment overlay is useful if it does not contain private room details.
 
 The objective of the first session is to gather evidence and expose failure modes, not to achieve OMNI-class accuracy.
+
+## v0.1.14 AI test (preferred)
+- Select AI dart-tip detection. Keep the board empty until AI ready appears.
+- On first load allow time for the model download and initialization. Record the backend (WebGPU or WASM), inference time and number of board landmarks.
+- Throw 3 separated darts and wait for the provisional result before each. Confirm the visit only after checking every draft. Repeat with close T20s and at least 30 mixed real throws.
+- Record actual score, predicted score, whether a dart was detected, time to draft, and any extra detections. Record 60 seconds idle and a board-clear cycle.
+- If AI is unavailable or cannot get a reliable board prediction, try the fallback engine and send the diagnostic screenshots. Never assume a missing detection is a miss.
