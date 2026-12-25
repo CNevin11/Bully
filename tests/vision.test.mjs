@@ -28,3 +28,23 @@ test('compact shadow or focus patch is not an automatic dart candidate',()=>{
  const w=100,h=100,a=new Uint8Array(w*h).fill(120),b=a.slice();for(let y=40;y<54;y++)for(let x=40;x<54;x++)b[y*w+x]=76;
  assert.equal(findChange(a,b,w,h).kind,'uncertain');
 });
+
+test('rejected shadow toggles without hiding a new visible dart in that area',async()=>{
+ const {rejectedReference,rememberRejected,forgetAcceptedChange}=await import('../src/vision.js');
+ const w=100,h=100,a=new Uint8Array(w*h).fill(120),b=a.slice();
+ for(let y=40;y<60;y++)for(let x=40;x<60;x++)b[y*w+x]=80;
+ const model=rememberRejected(a,b);
+ assert.equal(findChange(rejectedReference(b,a,model),a,w,h).kind,'none');
+ assert.equal(findChange(rejectedReference(a,b,model),b,w,h).kind,'none');
+ const c=a.slice();for(let x=30;x<70;x++)for(let y=48;y<50+(x>60?3:0);y++)c[y*w+x]=200;
+ assert.equal(findChange(rejectedReference(b,c,model),c,w,h).kind,'candidate');
+ forgetAcceptedChange(b,c,model);
+ const d=c.slice();for(let y=40;y<60;y++)for(let x=40;x<60;x++)if(c[y*w+x]===120)d[y*w+x]=80;
+ assert.equal(findChange(rejectedReference(c,d,model),d,w,h).kind,'none');
+ assert.equal(findChange(rejectedReference(d,c,model),c,w,h).kind,'none');
+});
+test('visually identical overlapping dart cannot produce a new change',()=>{
+ const w=100,h=100,a=new Uint8Array(w*h).fill(120);
+ for(let x=30;x<70;x++)for(let y=48;y<50;y++)a[y*w+x]=180;
+ assert.equal(findChange(a,a.slice(),w,h).kind,'none');
+});

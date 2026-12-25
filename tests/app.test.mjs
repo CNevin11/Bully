@@ -119,6 +119,12 @@ test('three sequential camera proposals fill drafts, then user correction and co
  const confirmedDisplay=()=>vm.runInContext("$('bigScore').textContent",c);
  // No change, then a strong throw, a thin low-contrast throw and a third throw.
  ticks();assert.equal(state().pending.length,0);
+ // A compact shadow requires review once. Repeated on/off changes of the
+ // rejected appearance must neither reopen review nor add any score.
+ const shadow=(on)=>{for(let y=205;y<225;y++)for(let x=215;x<235;x++){const j=y*w+x;gray[j]=on?Math.max(0,empty[j]-40):empty[j]}};
+ shadow(true);ticks(10);assert.equal(lab.mode,'review');assert.equal(state().pending.length,0);
+ el.camRecord.checked=false;await lab.reject();el.camRecord.checked=true;
+ for(const on of [false,true,false,true,false]){shadow(on);ticks(10);assert.equal(lab.mode,'watch');assert.equal(state().pending.length,0)}
  dart(42,83,0,2,65);ticks();assert.equal(state().pending.length,1);assert.equal(confirmedDisplay(),501);assert.equal(state().history.length,0);
  const first=state().pending[0].token;assert.equal(first,'S20');
  ticks(12);assert.equal(state().pending.length,1,'stationary dart must not be counted twice');
@@ -133,8 +139,33 @@ test('three sequential camera proposals fill drafts, then user correction and co
  ticks();assert.equal(el.camResume.disabled,true,'thin landed darts must prevent clear-board gate');
  gray=empty.slice();ticks();assert.equal(el.camResume.disabled,false);lab.resume();assert.equal(lab.mode,'watch');ticks();assert.equal(state().pending.length,0);
  console.log('SIMULATION: 501 stays 501 during S20, S6, S3 proposals; correct S6 to T6; confirm 41 → 460. No duplicate counts, then clear and resume.');
+ // Tightly grouped treble 20s with partly overlapping silhouettes.
+ function groupedDart(tip,tail){
+  const conv=([x,y])=>{const p=project(profile.inverse,[x,y]);return [(p[0]-bounds.x)*w/bounds.w,(p[1]-bounds.y)*h/bounds.h]};
+  const a=conv(tip),b=conv(tail),n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])*2);
+  for(let i=0;i<=n;i++){const t=i/n,x=Math.round(a[0]+(b[0]-a[0])*t),y=Math.round(a[1]+(b[1]-a[1])*t),thickness=t>.65?4:1;
+   for(let dx=0;dx<thickness;dx++)for(let dy=0;dy<thickness;dy++){const j=(y+dy)*w+x+dx;gray[j]=empty[j]<115?Math.min(255,empty[j]+75):Math.max(0,empty[j]-75)}
+  }
+ }
+ const closeGroup=[[[0,101],[-21,63]],[[2.8,103.6],[19,64]],[[-2.8,105.8],[-10,145]]];
+ const overlapGroup=[closeGroup[0],[[2.8,103.6],[-26,60]],[[-2.8,105.8],[15,65]]];
+ let expected=460;
+ for(const [group,overlap] of [[closeGroup,false],[overlapGroup,true]]){
+  let predictions=[];
+  for(let i=0;i<group.length;i++){
+   groupedDart(...group[i]);ticks(10);assert.equal(lab.mode,'watch');assert.equal(state().pending.length,i+1);predictions.push(state().pending[i].token);
+   if(state().pending[i].token!=='T20'){assert.ok(overlap,'visible close throws should predict T20');vm.runInContext("state.selected="+i+";add('T20')",c)}
+   ticks(10);assert.equal(state().pending.length,i+1);
+   if(i===0){groupedDart(...group[0]);ticks(15);assert.equal(state().pending.length,1,'an identical projection cannot count twice')}
+  }
+  assert.equal(confirmedDisplay(),expected);
+  assert.deepEqual(predictions,overlap?['T20','S20','S20']:['T20','T20','T20']);
+  console.log('GROUP '+(overlap?'overlapping':'visible')+': '+predictions.join(', ')+'; three distinct drafts, then corrected/confirmed as 180.');
+  vm.runInContext('confirm()',c);expected-=180;assert.equal(confirmedDisplay(),expected);
+  gray=empty.slice();ticks();lab.resume();assert.equal(lab.mode,'watch');
+ }
  // Low certainty/per-dart review is still available; no score until user accepts.
- el.camAutoDraft.checked=false;el.camRecord.checked=false;dart(42,83,0,2,65);ticks();assert.equal(lab.mode,'review');assert.equal(state().pending.length,0);await lab.accept();assert.equal(state().pending.length,1);assert.equal(confirmedDisplay(),460);
+ el.camAutoDraft.checked=false;el.camRecord.checked=false;dart(42,83,0,2,65);ticks();assert.equal(lab.mode,'review');assert.equal(state().pending.length,0);await lab.accept();assert.equal(state().pending.length,1);assert.equal(confirmedDisplay(),100);
 });
 
 test('heatmap uses confirmed scoring tokens and player/date filters; forfeit records outcome without fictional darts',()=>{

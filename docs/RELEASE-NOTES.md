@@ -77,3 +77,8 @@ Not verified: actual rendered browser UI, iPhone Safari/home screen/permission, 
 - Wait indefinitely for a genuine observed change; three consecutive fresh observations of a stable candidate are required. A stalled feed resets candidate evidence. Compact visual changes are withheld from auto-drafting and require confirmation.
 - Review labels distinguish an unverified image change from a confirmed landed dart; dismiss any false change without counting a throw. Calibration, confirmed scoring rules and player records are unchanged.
 - This is a targeted safeguard, not a verified physical-camera false-positive fix. Lighting or shadows may still resemble a dart; review all provisional scores.
+
+# v0.1.8 — Reversible visual nuisance suppression
+- A change explicitly rejected as not a dart is remembered for the current visit with both observed pixel appearances. When the same shadow returns or disappears, matching pixels do not trigger a new review. Unrecognized changes remain visible to the detector; accepted dart changes remove affected pixels from the nuisance model.
+- The model is local and cleared when the board is cleared, camera stops or calibration restarts. A new or sufficiently different shadow can still require review. Complete overlap cannot be resolved reliably from one camera.
+- Synthetic replay: three darts with nearby T20 tips (roughly 4–6 mm apart) and separate visible shafts yielded T20/T20/T20. Stronger silhouette overlap yielded three drafts but T20/S20/S20, correctable to 180 before confirming. Identical projected pixels yielded no second draft. These are controlled synthetic frames, not physical-camera accuracy measurements.

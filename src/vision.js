@@ -22,3 +22,38 @@ export function sameChange(a,b){
  const direct=Math.max(dist(a.endpoint,b.endpoint),dist(a.alternative,b.alternative)),swapped=Math.max(dist(a.endpoint,b.alternative),dist(a.alternative,b.endpoint));
  return Math.min(direct,swapped)<=8&&Math.abs(a.componentPixels-b.componentPixels)<=Math.max(12,a.componentPixels*.5);
 }
+
+// One per-visit model of explicitly rejected visual changes. Pixels retain the
+// two observed appearances (e.g. shadow on/off), not an unconditional mask.
+// Anything inconsistent with both appearances remains available to detection.
+const clipByte=v=>Math.max(0,Math.min(255,Math.round(v)));
+export function rejectedReference(base,frame,model){
+ if(!model||model.anchor.length!==base.length||frame.length!==base.length)return base;
+ const baseOffset=diff(model.anchor,base).offset,offset=diff(base,frame).offset;
+ let reference=null;
+ for(let i=0;i<base.length;i++){
+  if(!model.mask[i])continue;
+  const value=base[i]-baseOffset,a=model.before[i],b=model.after[i];
+  const da=Math.abs(value-a),db=Math.abs(value-b);if(Math.min(da,db)>10)continue;
+  const other=clipByte(base[i]+(da<=db?b-a:a-b));
+  const current=frame[i]-offset;
+  // Suppress only a known return/toggle, never an arbitrary difference.
+  if(Math.abs(current-other)<=10&&Math.abs(current-base[i])>18){reference??=base.slice();reference[i]=other}
+ }
+ return reference||base;
+}
+export function rememberRejected(base,frame,prior){
+ if(!base||!frame||base.length!==frame.length)return prior||null;
+ const ref=rejectedReference(base,frame,prior),n=base.length;
+ const model=prior?.anchor.length===n?prior:{anchor:base.slice(),mask:new Uint8Array(n),before:new Uint8Array(n),after:new Uint8Array(n)};
+ const baseOffset=diff(model.anchor,base).offset,offset=diff(base,frame).offset;
+ for(let i=0;i<n;i++)if(Math.abs(frame[i]-ref[i]-offset)>18){model.mask[i]=1;model.before[i]=clipByte(ref[i]-baseOffset);model.after[i]=clipByte(frame[i]-offset-baseOffset)}
+ return model;
+}
+export function forgetAcceptedChange(base,frame,model){
+ if(!model||!base||base.length!==frame.length)return;
+ const ref=rejectedReference(base,frame,model),offset=diff(base,frame).offset;
+ // Do not retain a rejected appearance for a pixel subsequently changed by an
+ // accepted dart. Other rejected areas can still return without new prompts.
+ for(let i=0;i<base.length;i++)if(model.mask[i]&&Math.abs(frame[i]-ref[i]-offset)>18)model.mask[i]=0;
+}
